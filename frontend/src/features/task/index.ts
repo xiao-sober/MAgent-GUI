@@ -1,2 +1,2 @@
-export { TaskView } from './TaskView';
-
+export { TaskPanel } from './TaskView';
+export { taskSteps } from './data';

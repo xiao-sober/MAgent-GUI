@@ -1,2 +1,1 @@
-export { AgentView } from './AgentView';
-
+export { AgentPanel } from './AgentView';

@@ -1,2 +1,1 @@
-export { DesktopView } from './DesktopView';
-
+export { DesktopStage } from './DesktopView';

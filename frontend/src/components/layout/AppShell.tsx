@@ -1,82 +1,63 @@
 import type { PropsWithChildren } from 'react';
-import { Button } from '@/components/common';
 
-type Tab<K extends string> = {
+type NavItem<K extends string> = {
   key: K;
   label: string;
+  description?: string;
 };
 
 type AppShellProps<K extends string> = PropsWithChildren<{
   title: string;
-  tabs: Array<Tab<K>>;
-  activeTab: K;
-  onTabChange: (key: K) => void;
+  subtitle?: string;
+  navItems: Array<NavItem<K>>;
+  activeKey: K;
+  onNavigate: (key: K) => void;
+  theme?: 'day' | 'night';
+  motion?: 'full' | 'reduced';
 }>;
 
 export function AppShell<K extends string>({
   title,
-  tabs,
-  activeTab,
-  onTabChange,
+  subtitle,
+  navItems,
+  activeKey,
+  onNavigate,
+  theme = 'day',
+  motion = 'full',
   children,
 }: AppShellProps<K>) {
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        gridTemplateRows: 'auto 1fr',
-        background: 'var(--color-bg)',
-      }}
-    >
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-          borderBottom: '1px solid var(--color-border)',
-          background: 'rgba(11,16,32,0.85)',
-          backdropFilter: 'blur(10px)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            gap: 12,
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '12px 16px',
-          }}
-        >
-          <div style={{ fontWeight: 800 }}>{title}</div>
-          <nav style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {tabs.map((t) => (
-              <Button
-                key={t.key}
-                variant={t.key === activeTab ? 'primary' : 'ghost'}
-                onClick={() => onTabChange(t.key)}
+    <div className="app" data-theme={theme} data-motion={motion}>
+      <div className="app-shell">
+        <aside className="sidebar">
+          <div className="brand">
+            <div className="brand-title">{title}</div>
+            <div className="brand-subtitle">{subtitle ?? 'Multimodal Desktop Agent'}</div>
+          </div>
+          <nav className="nav">
+            {navItems.map((item) => (
+              <button
+                key={item.key}
+                className={`nav-button${item.key === activeKey ? ' active' : ''}`}
+                onClick={() => onNavigate(item.key)}
+                type="button"
+                aria-current={item.key === activeKey ? 'page' : undefined}
               >
-                {t.label}
-              </Button>
+                <span className="nav-label">{item.label}</span>
+                {item.description ? (
+                  <span className="nav-description">{item.description}</span>
+                ) : null}
+              </button>
             ))}
           </nav>
-        </div>
-      </header>
+          <div className="nav-footer">
+            <div className="info-pill">V0 UI Prototype</div>
+            <div className="info-text">UI-only, no real execution.</div>
+          </div>
+        </aside>
 
-      <main style={{ padding: 16, display: 'grid', placeItems: 'start center' }}>
-        <div
-          style={{
-            width: 'min(1100px, 100%)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 16,
-            background: 'var(--color-surface)',
-            padding: 16,
-          }}
-        >
-          {children}
-        </div>
-      </main>
+        <main className="main">{children}</main>
+      </div>
     </div>
   );
 }
-

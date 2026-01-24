@@ -1,2 +1,2 @@
-export { ChatView } from './ChatView';
-
+export { ChatPanel } from './ChatView';
+export { chatMessages } from './data';
