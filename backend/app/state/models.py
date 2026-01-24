@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 class TaskRecord:
     task_id: str
     goal: str
-    status: str = "created"
+    status: str = "PENDING"
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     last_error: Optional[str] = None
@@ -21,4 +21,3 @@ class AgentRuntimeState:
     active_task_id: Optional[str] = None
     tasks: Dict[str, TaskRecord] = field(default_factory=dict)
     events: List[Dict[str, Any]] = field(default_factory=list)
-

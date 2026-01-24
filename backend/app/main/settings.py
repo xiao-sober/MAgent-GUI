@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     api_prefix: str = Field(default="/api", alias="API_PREFIX")
     allow_origins: List[str] = Field(default_factory=lambda: ["*"], alias="ALLOW_ORIGINS")
 
+    sandbox_mode: bool = Field(default=True, alias="SANDBOX_MODE")
+    permissions_path: str = Field(default="configs/permissions.json", alias="PERMISSIONS_PATH")
+
     llm_provider: str = Field(default="mock", alias="LLM_PROVIDER")
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
     vision_provider: str = Field(default="mock", alias="VISION_PROVIDER")
@@ -31,3 +34,5 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     return Settings()
 
+
+__all__ = ["Settings", "get_settings"]

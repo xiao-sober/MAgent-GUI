@@ -1,57 +1,51 @@
 from __future__ import annotations
 
-import uuid
-
 from app.agents.executor.simple import SimpleExecutor
 from app.agents.memory.in_memory import InMemoryMemory
 from app.agents.orchestrator import AgentOrchestrator
 from app.agents.planner.simple import SimplePlanner
 from app.schemas.task import TaskCreateRequest, TaskStatusResponse
-from app.services.desktop.mock import MockDesktopService
-from app.services.llm.mock import MockLLMService
 from app.services.registry import ServiceRegistry
-from app.services.tools.mock import MockToolService
-from app.services.vision.mock import MockVisionService
-from app.state.store import StateStore
+from app.state.manager import StateManager
+from app.utils.ids import new_id
 
 
 class TaskManager:
-    def __init__(self, state_store: StateStore) -> None:
-        self._state_store = state_store
-        self._services = ServiceRegistry(
-            llm=MockLLMService(),
-            vision=MockVisionService(),
-            tools=MockToolService(),
-            desktop=MockDesktopService(),
-        )
+    def __init__(self, state_manager: StateManager, *, services: ServiceRegistry) -> None:
+        self._state_manager = state_manager
+        self._services = services
 
     async def create_task(self, payload: TaskCreateRequest) -> str:
-        task_id = payload.task_id or str(uuid.uuid4())
-        self._state_store.create_task(task_id, payload.goal)
-        self._state_store.update_task(task_id, status="running")
+        task_id = payload.task_id or new_id()
+        self._state_manager.create_task(task_id, payload.goal)
+        self._state_manager.update_task(task_id, status="RUNNING")
+
+        def _on_event(event: dict) -> None:
+            self._state_manager.append_event({"task_id": task_id, **event})
 
         orchestrator = AgentOrchestrator(
             planner=SimplePlanner(),
             executor=SimpleExecutor(),
             memory=InMemoryMemory(),
             services=self._services,
+            on_event=_on_event,
         )
         try:
             plan, results = await orchestrator.run(payload.goal)
-            self._state_store.update_task(
+            self._state_manager.update_task(
                 task_id,
-                status="succeeded",
+                status="DONE",
                 metadata={
                     "plan": {"goal": plan.goal, "steps": [{"step_id": s.step_id, "title": s.title} for s in plan.steps]},
                     "results": [r.output for r in results],
                 },
             )
         except Exception as exc:  # pragma: no cover (framework-level safety)
-            self._state_store.update_task(task_id, status="failed", last_error=str(exc))
+            self._state_manager.update_task(task_id, status="FAILED", last_error=str(exc))
         return task_id
 
     def get_task(self, task_id: str) -> TaskStatusResponse:
-        record = self._state_store.get_task(task_id)
+        record = self._state_manager.get_task(task_id)
         return TaskStatusResponse(
             task_id=record.task_id,
             goal=record.goal,
@@ -61,4 +55,3 @@ class TaskManager:
             last_error=record.last_error,
             metadata=record.metadata,
         )
-

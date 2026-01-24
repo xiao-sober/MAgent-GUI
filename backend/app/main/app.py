@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.main.api.router import api_router, root_router
-from app.main.config.settings import get_settings
+from app.main.router import api_router, root_router
+from app.main.settings import get_settings
 from app.main.core.lifespan import lifespan
 from app.main.core.logging import configure_logging
 from app.main.middleware.cors import install_cors
