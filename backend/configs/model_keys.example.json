@@ -1,11 +1,10 @@
 {
-  "llm": {
-    "provider": "mock",
-    "api_key": ""
-  },
-  "vision": {
-    "provider": "mock",
-    "api_key": ""
+  "providers": {
+    "mock": {
+      "name": "mock",
+      "api_type": "mock",
+      "base_url": "",
+      "api_key": ""
+    }
   }
 }
-

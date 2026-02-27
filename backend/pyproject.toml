@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
   "fastapi>=0.110",
+  "httpx>=0.26",
   "uvicorn[standard]>=0.27",
   "pydantic>=2.6",
   "pydantic-settings>=2.2",
@@ -15,9 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   "pytest>=8.0",
-  "httpx>=0.26",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-

@@ -13,5 +13,8 @@ from app.main.app import create_app
 
 
 @pytest.fixture()
-def app():
+def app(monkeypatch):
+    monkeypatch.setenv("MODEL_KEYS_PATH", "configs/model_keys.example.json")
+    monkeypatch.setenv("LLM_PROVIDER", "mock")
+    monkeypatch.setenv("VISION_PROVIDER", "mock")
     return create_app()

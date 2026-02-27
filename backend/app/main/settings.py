@@ -23,11 +23,14 @@ class Settings(BaseSettings):
 
     sandbox_mode: bool = Field(default=True, alias="SANDBOX_MODE")
     permissions_path: str = Field(default="configs/permissions.json", alias="PERMISSIONS_PATH")
+    model_keys_path: str = Field(default="configs/model_keys.json", alias="MODEL_KEYS_PATH")
 
     llm_provider: str = Field(default="mock", alias="LLM_PROVIDER")
     llm_api_key: str = Field(default="", alias="LLM_API_KEY")
+    llm_model: str = Field(default="qwen3-omni-flash-realtime", alias="LLM_MODEL")
     vision_provider: str = Field(default="mock", alias="VISION_PROVIDER")
     vision_api_key: str = Field(default="", alias="VISION_API_KEY")
+    vision_model: str = Field(default="qwen3-omni-flash-realtime", alias="VISION_MODEL")
 
 
 @lru_cache(maxsize=1)
