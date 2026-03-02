@@ -1,296 +1,219 @@
-<picture>
-  <img alt="Agent TARS Banner" src="./images/tars.png">
-</picture>
+# MAGENT Desktop
 
-## Introduction
+MAGENT Desktop 是一个 **本地优先（local-first）** 的多模态 AI Agent 桌面 GUI：通过自然语言驱动一个「看得见屏幕、会点会打字」的 Agent，来控制你的 **本地电脑** 与 **本地浏览器**。
 
-[English](./README.md) | 简体中文
+本分支的目标是：**只保留本地控制能力**（不包含任何“远程电脑/远程浏览器”资源与控制链路）。
 
-[![](https://trendshift.io/api/badge/repositories/13584)](https://trendshift.io/repositories/13584)
+## 你能用它做什么
 
-<b>TARS<sup>\*</sup></b> 是一个多模态 AI Agent Stack，目前包含两个项目：[Agent TARS](#agent-tars) 和 [UI-TARS-desktop](#ui-tars-desktop)：
+- **Computer Operator（本地电脑）**：截图 → 推理 → 键盘/鼠标执行（基于 `nut.js`）
+- **Browser Operator（本地浏览器）**：驱动本机 Chrome/Edge 做网页任务（基于本地浏览器自动化）
+- **运行过程可视化**：消息流、截图画廊、动作标注（Screen Marker）
+- **控制与中断**：开始/停止/暂停/继续（AbortController + Agent 生命周期管理）
+- **配置系统**：VLM 端点/模型、循环参数、Preset（electron-store + 导入/更新）
 
-<table>
-  <thead>
-    <tr>
-      <th width="50%" align="center"><a href="#agent-tars">Agent TARS</a></th>
-      <th width="50%" align="center"><a href="#ui-tars-desktop">UI-TARS-desktop</a></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center">
-        <video src="https://github.com/user-attachments/assets/c9489936-afdc-4d12-adda-d4b90d2a869d" width="50%"></video>
-      </td>
-      <td align="center">
-        <video src="https://github.com/user-attachments/assets/e0914ce9-ad33-494b-bdec-0c25c1b01a27" width="50%"></video>
-      </td>
-    </tr>
-    <tr>
-      <td align="left">
-        <b>Agent TARS</b> 是一个通用的多模态 AI Agent Stack，它将 GUI Agent 和 Vision 的强大功能带入你的终端、计算机、浏览器和产品中。
-        <br>
-        <br>
-        它主要提供 <a href="https://agent-tars.com/guide/basic/cli.html" target="_blank">CLI</a> 和 <a href="https://agent-tars.com/guide/basic/web-ui.html" target="_blank">Web UI</a> 供使用。
-        旨在通过前沿的多模态 LLMs 和与各种现实世界 <a href="https://agent-tars.com/guide/basic/mcp.html" target="_blank">MCP</a> 工具的无缝集成，提供更接近人类任务完成方式的工作流程。
-      </td>
-      <td align="left">
-        <b>UI-TARS Desktop</b> 是一个桌面应用程序，基于 <a href="https://github.com/bytedance/UI-TARS" target="_blank">UI-TARS</a> 模型提供原生的 GUI Agent。
-        <br>
-        <br>
-        它主要提供
-        <a href="https://github.com/bytedance/UI-TARS-desktop/blob/docs/new-readme/docs/quick-start.md#get-model-and-run" target="_blank">本地</a>计算机以及浏览器操作器。
-      </td>
-    </tr>
-  </tbody>
-</table>
+## 运行截图/操作指引
 
-## Table of Contents
+快速上手请看：`docs/quick-start.md`。
 
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
+设置说明请看：`docs/setting.md`、`docs/preset.md`。
 
-- [News](#news)
-- [Agent TARS](#agent-tars)
-  - [Showcase](#showcase)
-  - [Core Features](#core-features)
-  - [Quick Start](#quick-start)
-  - [Documentation](#documentation)
-- [UI-TARS Desktop](#ui-tars-desktop)
-  - [Showcase](#showcase-1)
-  - [Features](#features)
-  - [Quick Start](#quick-start-1)
-- [Contributing](#contributing)
-- [License](#license)
-- [Citation](#citation)
+## 开发与启动（从源码运行）
 
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
+### 环境要求
 
-## News
+- Node.js `>= 20`
+- pnpm `>= 9`
+- Windows / macOS（目前本项目主要围绕这两者工作流）
+- **浏览器（Browser Operator 必需）**：建议安装 Chrome/Edge
+- 建议单屏（多屏可能降低坐标稳定性）
 
-- **\[2025-11-05\]** 🎉 我们很高兴地宣布 [Agent TARS CLI v0.3.0](https://github.com/bytedance/UI-TARS-desktop/releases/tag/v0.3.0) 正式发布！此版本新增了多种工具的流式调用支持（shell 命令、多文件结构化展示）、Runtime Setting 和耗时统计、Event Stream 可视化用于数据流追踪和调试，以及 AIO Sandbox 集成、支持隔离的执行环境。
-- **\[2025-06-25\]** 我们发布了 Agent TARS Beta 和 Agent TARS CLI - [Introducing Agent TARS Beta](https://agent-tars.com/blog/2025-06-25-introducing-agent-tars-beta.html)，这是一个多模态 AI agent，旨在通过丰富的多模态能力（如 GUI Agent、Vision）和与各种现实世界工具的无缝集成，探索更接近人类任务完成方式的工作形式。
-- **\[2025-06-12\]** - 🎁 我们很高兴宣布发布 UI-TARS Desktop v0.2.0！此次更新引入了两个强大的新功能：**Remote Computer Operator** 和 **Remote Browser Operator**—— 完全免费。无需配置：只需点击即可远程控制任何计算机或浏览器，体验全新的便利和智能水平。
-- **\[2025-04-17\]** - 🎉 我们很高兴宣布发布全新的 UI-TARS Desktop 应用程序 v0.1.0，具有重新设计的 Agent UI。该应用程序增强了计算机使用体验，引入了新的浏览器操作功能，并支持[先进的 UI-TARS-1.5 模型](https://seed-tars.com/1.5)以提供更好的性能和精确控制。
-- **\[2025-02-20\]** - 📦 推出了 [UI TARS SDK](./docs/sdk.md)，这是一个强大的跨平台工具包，用于构建 GUI 自动化 agent。
-- **\[2025-01-23\]** - 🚀 我们更新了**[Cloud Deployment](./docs/deployment.md#cloud-deployment)**部分的中文版：[GUI模型部署教程](https://bytedance.sg.larkoffice.com/docx/TCcuNPlHL21gNb)，其中包含与 ModelScope 平台相关的新信息。你现在可以使用 ModelScope 平台进行部署。
-
-<br>
-
-## Agent TARS
-
-<p>
-    <a href="https://npmjs.com/package/@agent-tars/cli?activeTab=readme"><img src="https://img.shields.io/npm/v/@agent-tars/cli?style=for-the-badge&colorA=1a1a2e&colorB=3B82F6&logo=npm&logoColor=white" alt="npm version" /></a>
-    <a href="https://npmcharts.com/compare/@agent-tars/cli?minimal=true"><img src="https://img.shields.io/npm/dm/@agent-tars/cli.svg?style=for-the-badge&colorA=1a1a2e&colorB=0EA5E9&logo=npm&logoColor=white" alt="downloads" /></a>
-    <a href="https://nodejs.org/en/about/previous-releases"><img src="https://img.shields.io/node/v/@agent-tars/cli.svg?style=for-the-badge&colorA=1a1a2e&colorB=06B6D4&logo=node.js&logoColor=white" alt="node version"></a>
-    <a href="https://discord.gg/HnKcSBgTVx"><img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord Community" /></a>
-    <a href="https://twitter.com/agent_tars"><img src="https://img.shields.io/badge/Twitter-Follow%20%40agent__tars-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white" alt="Official Twitter" /></a>
-    <a href="https://applink.larkoffice.com/client/chat/chatter/add_by_link?link_token=deen76f4-ea3c-4964-93a3-78f126f39651"><img src="https://img.shields.io/badge/飞书群-加入交流群-00D4AA?style=for-the-badge&logo=lark&logoColor=white" alt="飞书交流群" /></a>
-    <a href="https://deepwiki.com/bytedance/UI-TARS-desktop"><img src="https://img.shields.io/badge/DeepWiki-Ask%20AI-8B5CF6?style=for-the-badge&logo=gitbook&logoColor=white" alt="Ask DeepWiki" /></a>
-</p>
-
-<b>Agent TARS</b> 是一个通用的多模态 AI Agent Stack，它将 GUI Agent 和 Vision 的强大功能带入你的终端、计算机、浏览器和产品中。 <br> <br>
-它主要提供 <a href="https://agent-tars.com/guide/basic/cli.html" target="_blank">CLI</a> 和 <a href="https://agent-tars.com/guide/basic/web-ui.html" target="_blank">Web UI</a> 供使用。
-旨在通过前沿的多模态 LLMs 和与各种现实世界 <a href="https://agent-tars.com/guide/basic/mcp.html" target="_blank">MCP</a> 工具的无缝集成，提供更接近人类任务完成方式的工作流程。
-
-### Showcase
-
-```
-请帮我在 Priceline 上预订 9 月 1 日从圣何塞到纽约最早的航班，以及 9 月 6 日最晚的返程航班
-```
-
-https://github.com/user-attachments/assets/772b0eef-aef7-4ab9-8cb0-9611820539d8
-
-<br>
-
-<table>
-  <thead>
-    <tr>
-      <th width="50%" align="center">预订酒店</th>
-      <th width="50%" align="center">使用额外的 MCP Servers 生成图表</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center">
-        <video src="https://github.com/user-attachments/assets/c9489936-afdc-4d12-adda-d4b90d2a869d" width="50%"></video>
-      </td>
-      <td align="center">
-        <video src="https://github.com/user-attachments/assets/a9fd72d0-01bb-4233-aa27-ca95194bbce9" width="50%"></video>
-      </td>
-    </tr>
-    <tr>
-      <td align="left">
-        <b>指令：</b> <i>我 9 月 1 日到 9 月 6 日在洛杉矶，预算 5000 美元。请帮我在 booking.com 上预订离机场最近的丽思卡尔顿酒店，并为我编制一份交通指南</i>
-      </td>
-      <td align="left">
-        <b>指令：</b> <i>为我绘制杭州一个月的天气图表</i>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-更多用例，请查看 [#842](https://github.com/bytedance/UI-TARS-desktop/issues/842)。
-
-### Core Features
-
-- 🖱️ **一键开箱即用的 CLI** - 支持 **有界面** [Web UI](https://agent-tars.com/guide/basic/web-ui.html) 和 **无界面** [server](https://agent-tars.com/guide/advanced/server.html) [执行](https://agent-tars.com/guide/basic/cli.html)。
-- 🌐 **混合 Browser Agent** - 使用 [GUI Agent](https://agent-tars.com/guide/basic/browser.html#visual-grounding)、[DOM](https://agent-tars.com/guide/basic/browser.html#dom) 或混合策略控制浏览器。
-- 🔄 **Event Stream** - 协议驱动的 Event Stream 驱动 [Context Engineering](https://agent-tars.com/beta#context-engineering) 和 [Agent UI](https://agent-tars.com/blog/2025-06-25-introducing-agent-tars-beta.html#easy-to-build-applications)。
-- 🧰 **MCP Integration** - 内核构建在 MCP 之上，同时支持挂载 [MCP Servers](https://agent-tars.com/guide/basic/mcp.html) 来连接现实世界的工具。
-
-### Quick Start
-
-<img alt="Agent TARS CLI" src="https://agent-tars.com/agent-tars-cli.png">
+### 安装依赖
 
 ```bash
-# 使用 `npx` 启动。
-npx @agent-tars/cli@latest
-
-# 全局安装，需要 Node.js >= 22
-npm install @agent-tars/cli@latest -g
-
-# 使用你喜欢的模型提供商运行
-agent-tars --provider volcengine --model doubao-1-5-thinking-vision-pro-250428 --apiKey your-api-key
-agent-tars --provider anthropic --model claude-3-7-sonnet-latest --apiKey your-api-key
+cd UI-desktop
+pnpm i
 ```
 
-访问完整的 [Quick Start](https://agent-tars.com/guide/get-started/quick-start.html) 指南获取详细的设置说明。
+### 一键启动（同时启动“后端+前端”）
 
-### Documentation
+> 这里的“后端”指 Electron **Main/Preload**，“前端”指 Electron 的 **Renderer（React）**。
 
-> 🌟 **探索 Agent TARS Universe** 🌟
-
-<table>
-  <thead>
-    <tr>
-      <th width="20%" align="center">分类</th>
-      <th width="30%" align="center">资源链接</th>
-      <th width="50%" align="left">描述</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center">🏠 <strong>核心枢纽</strong></td>
-      <td align="center">
-        <a href="https://agent-tars.com">
-          <img src="https://img.shields.io/badge/Visit-Website-4F46E5?style=for-the-badge&logo=globe&logoColor=white" alt="Website" />
-        </a>
-      </td>
-      <td align="left">进入 Agent TARS 生态系统的入口</td>
-    </tr>
-      <tr>
-      <td align="center">📚 <strong>Quick Start</strong></td>
-      <td align="center">
-        <a href="https://agent-tars.com/guide/get-started/quick-start.html">
-          <img src="https://img.shields.io/badge/Get-Started-06B6D4?style=for-the-badge&logo=rocket&logoColor=white" alt="Quick Start" />
-        </a>
-      </td>
-      <td align="left">5 分钟从零快速上手</td>
-    </tr>
-    <tr>
-      <td align="center">🚀 <strong>最新动态</strong></td>
-      <td align="center">
-        <a href="https://agent-tars.com/beta">
-          <img src="https://img.shields.io/badge/Read-Blog-F59E0B?style=for-the-badge&logo=rss&logoColor=white" alt="Blog" />
-        </a>
-      </td>
-      <td align="left">发现前沿功能和愿景</td>
-    </tr>
-    <tr>
-      <td align="center">🛠️ <strong>开发者专区</strong></td>
-      <td align="center">
-        <a href="https://agent-tars.com/guide/get-started/introduction.html">
-          <img src="https://img.shields.io/badge/View-Docs-10B981?style=for-the-badge&logo=gitbook&logoColor=white" alt="Docs" />
-        </a>
-      </td>
-      <td align="left">掌握每个命令和功能</td>
-    </tr>
-    <tr>
-      <td align="center">🎯 <strong>Showcase</strong></td>
-      <td align="center">
-        <a href="https://github.com/bytedance/UI-TARS-desktop/issues/842">
-          <img src="https://img.shields.io/badge/View-Examples-8B5CF6?style=for-the-badge&logo=github&logoColor=white" alt="Examples" />
-        </a>
-      </td>
-      <td align="left">查看官方和社区构建的用例</td>
-    </tr>
-    <tr>
-      <td align="center">🔧 <strong>参考文档</strong></td>
-      <td align="center">
-        <a href="https://agent-tars.com/api/">
-          <img src="https://img.shields.io/badge/API-Reference-EF4444?style=for-the-badge&logo=book&logoColor=white" alt="API" />
-        </a>
-      </td>
-      <td align="left">完整的技术参考</td>
-    </tr>
-  </tbody>
-</table>
-
-<br/>
-<br/>
-<br/>
-
-## UI-TARS Desktop
-
-<p align="center">
-  <img alt="UI-TARS" width="260" src="./apps/ui-tars/resources/icon.png">
-</p>
-
-UI-TARS Desktop 是一个由 [UI-TARS](https://github.com/bytedance/UI-TARS) 和 Seed-1.5-VL/1.6 系列模型驱动的原生 GUI agent，可在你的本地计算机上使用。
-
-<div align="center">
-<p>
-        &nbsp&nbsp 📑 <a href="https://arxiv.org/abs/2501.12326">Paper</a> &nbsp&nbsp
-        | 🤗 <a href="https://huggingface.co/ByteDance-Seed/UI-TARS-1.5-7B">Hugging Face Models</a>&nbsp&nbsp
-        | &nbsp&nbsp🫨 <a href="https://discord.gg/pTXwYVjfcs">Discord</a>&nbsp&nbsp
-        | &nbsp&nbsp🤖 <a href="https://www.modelscope.cn/collections/UI-TARS-bccb56fa1ef640">ModelScope</a>&nbsp&nbsp
-<br>
-🖥️ Desktop Application &nbsp&nbsp
-| &nbsp&nbsp 👓 <a href="https://github.com/web-infra-dev/midscene">Midscene (use in browser)</a> &nbsp&nbsp
-</p>
-
-</div>
-
-### Showcase
-
-<!-- // FIXME: Choose only two demo, one local computer and one remote computer showcase. -->
-
-|                                           指令                                            |                                                  本地操作器                                                  |                                                  远程操作器                                                  |
-| :---------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: |
-| 请帮我在 VS Code 设置中打开 VS Code 的自动保存功能，并将自动保存操作延迟设置为 500 毫秒。 | <video src="https://github.com/user-attachments/assets/e0914ce9-ad33-494b-bdec-0c25c1b01a27" height="300" /> | <video src="https://github.com/user-attachments/assets/01e49b69-7070-46c8-b3e3-2aaaaec71800" height="300" /> |
-|           你能帮我查看一下 GitHub 上 UI-TARS-Desktop 项目的最新 open issue 吗？           | <video src="https://github.com/user-attachments/assets/3d159f54-d24a-4268-96c0-e149607e9199" height="300" /> | <video src="https://github.com/user-attachments/assets/072fb72d-7394-4bfa-95f5-4736e29f7e58" height="300" /> |
-
-### Features
-
-- 🤖 由 Vision-Language Model 驱动的自然语言控制
-- 🖥️ 截图和视觉识别支持
-- 🎯 精确的鼠标和键盘控制
-- 💻 跨平台支持 (Windows/MacOS/Browser)
-- 🔄 实时反馈和状态显示
-- 🔐 私密且安全 - 完全本地处理
-
-### Quick Start
-
-参见 [Quick Start](./docs/quick-start.md)
-
-## Contributing
-
-参见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
-
-## License
-
-本项目基于 Apache License 2.0 许可证。
-
-## Citation
-
-如果你觉得我们的论文和代码对你的研究有用，请考虑给个 star :star: 和引用 :pencil:
-
-```BibTeX
-@article{qin2025ui,
-  title={UI-TARS: Pioneering Automated GUI Interaction with Native Agents},
-  author={Qin, Yujia and Ye, Yining and Fang, Junjie and Wang, Haoming and Liang, Shihao and Tian, Shizuo and Zhang, Junda and Li, Jiahao and Li, Yunxin and Huang, Shijue and others},
-  journal={arXiv preprint arXiv:2501.12326},
-  year={2025}
-}
+```bash
+cd UI-desktop
+pnpm dev:magent
 ```
+
+启动后：修改 `frontend/src/**` 会走前端 HMR；修改 `backend/src/main/**`、`backend/src/preload/**` 需要启用主进程 watch（见下）。
+
+### 主进程/Preload 联动重载（开发更顺手）
+
+```bash
+cd UI-desktop
+pnpm --filter magent-desktop dev:w
+```
+
+### 调试模式（打开 sourcemap + 9222 端口）
+
+```bash
+cd UI-desktop
+pnpm --filter magent-desktop debug
+```
+
+### 类型检查
+
+```bash
+cd UI-desktop
+pnpm --filter magent-desktop typecheck
+```
+
+### 打包构建（生成安装包/可分发产物）
+
+```bash
+cd UI-desktop
+pnpm --filter magent-desktop build
+```
+
+> 产物通常输出到 `UI-desktop/backend/out/**`（Electron Forge）以及 `UI-desktop/backend/dist/**`（构建中间产物）。
+
+## 配置 VLM（模型端点）
+
+MAGENT Desktop 需要一个可访问的 VLM（Vision-Language Model）推理端点。你可以使用本地部署或云端部署，只要它提供 OpenAI 兼容接口即可。
+
+推荐方式：在应用内 **Settings → VLM Settings** 配置：
+
+- `VLM Base URL`
+- `VLM API KEY`
+- `VLM Model Name`
+- 以及循环参数（`maxLoopCount` / `loopIntervalInMs` 等）
+
+也可以通过环境变量设置默认值（首次启动会作为默认配置来源之一）：
+
+- 参考：`UI-desktop/.env.example`
+- 读取逻辑：`backend/src/main/env.ts`
+
+## 权限与系统要求（必须看）
+
+- macOS：需要授予 **Screen Recording** 与 **Accessibility** 权限，否则无法截图/控制鼠标键盘  
+  - 相关逻辑：`backend/src/main/utils/systemPermissions.ts`
+- Browser Operator：依赖本机浏览器可用性检查  
+  - 检查逻辑：`backend/src/main/services/browserCheck.ts`
+
+## 运行流程（从 UI 到“控制设备”）
+
+1. 前端页面输入指令（`frontend/src/pages/local/index.tsx`）
+2. 前端通过 IPC Client 调用后端路由（`frontend/src/api.ts` → `backend/src/main/ipcRoutes/**`）
+3. 后端创建并运行 GUIAgent（`backend/src/main/ipcRoutes/agent.ts` → `backend/src/main/services/runAgent.ts`）
+4. GUIAgent 按循环执行：截图 → 调用 VLM → 解析动作 → 调用 Operator 执行（Computer/Browser）
+5. 后端把每步对话、截图、解析结果写入主进程 Store，并推送给前端可视化  
+   - Store：`backend/src/main/store/**`  
+   - Bridge：`backend/src/preload/index.ts`（`zustandBridge`）  
+   - 前端订阅：`frontend/src/hooks/useStore.ts`
+6. 用户可随时 Stop/Pause/Resume  
+   - 路由：`backend/src/main/ipcRoutes/agent.ts`（`stopRun/pauseRun/resumeRun`）
+
+## 目录结构（精确到关键目录/文件）
+
+下面以“能跑 MAGENT Desktop 的最小核心”为主线来解释。其余如 `multimodal/`、`infra/` 等属于上游仓库遗留/扩展模块，不影响 desktop 主流程。
+
+### 顶层目录
+
+```text
+UI-desktop/
+├─ backend/                 # Electron Main + Preload（桌面端“后端”）
+├─ frontend/                # React UI（桌面端“前端/渲染进程”）
+├─ packages/                # 运行与 SDK/Operator/IPC 等核心依赖
+├─ docs/                    # 本项目文档（quick-start/setting/preset/sdk 等）
+├─ scripts/                 # 仓库脚本（发布/工具等）
+├─ patches/                 # pnpm patch-package 补丁（如有）
+├─ examples/                # 示例（不影响 desktop 运行）
+├─ images/                  # 文档/站点可能用到的资源
+├─ multimodal/              # 上游多模态相关工程（非 desktop 必需）
+├─ infra/                   # 基础设施/工具链（非 desktop 必需）
+├─ rfcs/                    # 设计提案（非 desktop 必需）
+├─ pnpm-workspace.yaml      # Workspace 定义（本分支只纳入 backend/frontend/packages）
+├─ turbo.json               # Turbo 任务编排（`pnpm dev:magent` 入口）
+└─ package.json             # 根脚本（`dev:magent` 等）
+```
+
+### `backend/`（Electron Main/Preload）
+
+运行入口与关键职责：
+
+- `backend/src/main/main.ts`：应用主入口（创建主窗口/托盘、注册 IPC、权限检查、浏览器可用性检查等）
+- `backend/src/preload/index.ts`：Preload，向 renderer 暴露安全 API（`window.electron` / `window.zustandBridge`）
+- `backend/electron.vite.config.ts`：构建配置（把 renderer root 指向 `../frontend`）
+- `backend/forge.config.ts`、`backend/electron-builder.yml`：打包与发布配置
+- `backend/resources/`：图标、静态资源、主页展示图片等（Electron 打包资源）
+
+核心模块目录：
+
+- `backend/src/main/ipcRoutes/`：IPC 路由定义（供 `frontend/src/api.ts` 调用）  
+  - `agent.ts`：Run/Pause/Resume/Stop、写入指令与消息等  
+  - `screen.ts` / `window.ts` / `permission.ts`：截图、窗口、权限相关能力  
+  - `setting.ts`：与设置系统相关的 IPC（部分设置也通过 `ipcMain.handle` 提供）
+- `backend/src/main/services/`：业务服务层  
+  - `runAgent.ts`：组装 `GUIAgent` + 选择 Operator + onData 可视化回传  
+  - `browserCheck.ts`：检查本机浏览器是否可用  
+  - `settings.ts`：`setting:get/update/importPreset...` 等 handler
+- `backend/src/main/agent/`：Computer Operator 的 Electron 封装（截图与输入执行）
+- `backend/src/main/store/`：主进程 Store（状态、设置类型、校验、默认值）
+- `backend/src/main/window/`：窗口管理与屏幕标注（Screen Marker）
+- `backend/src/main/utils/`：权限、屏幕尺寸、图像标注、状态清理等工具函数
+
+### `frontend/`（Renderer / React UI）
+
+运行入口与关键职责：
+
+- `frontend/index.html`：渲染进程入口 HTML
+- `frontend/src/main.tsx`：React 入口（挂载 App、全局样式等）
+- `frontend/src/api.ts`：IPC Client（基于 `@ui-tars/electron-ipc`，类型来自 `backend/src/main/ipcRoutes`）
+
+核心目录：
+
+- `frontend/src/pages/`：页面级路由  
+  - `home/`：选择 Operator/进入会话  
+  - `local/`：本地运行页（消息流、截图、控制按钮、历史会话等）  
+  - `settings/`：设置页（VLM、Preset、通用设置等）
+- `frontend/src/components/`：组件库  
+  - `ChatInput/`：输入框、Operator 选择、VLM 提示等  
+  - `RunMessages/`：消息流渲染、分享、清空历史等  
+  - `ImageGallery/`：截图画廊  
+  - `Settings/`：设置面板与分类项  
+  - `SideBar/`：侧边栏、历史会话、分享入口
+- `frontend/src/hooks/`：与 IPC/Store/权限/录屏等相关的 hooks  
+  - `useStore.ts`：订阅主进程 Zustand Store（通过 `window.zustandBridge`）  
+  - `useRunAgent.ts`：触发 run/stop 的封装  
+  - `usePermissions.ts`：权限拉取与缓存
+- `frontend/src/db/`：IndexedDB 本地存储（会话/聊天记录）
+- `frontend/src/store/`：前端局部状态（如 session 管理）
+- `frontend/src/styles/`：全局样式（Tailwind 等）
+- `frontend/src/typings/`：类型声明（包含 preload 暴露的全局类型）
+
+### `packages/`（底层能力与共享库）
+
+MAGENT Desktop 仍然复用上游的 `@ui-tars/*` 包名（短期内不影响功能，但你会在代码里看到很多 `ui-tars` 字样）。与 desktop 强相关的包通常包括：
+
+- `packages/ui-tars/sdk/`：`GUIAgent` 核心（循环、截图、模型调用、动作执行、onData 回传等）
+- `packages/ui-tars/operators/`：Operator 实现（Computer/Browser）
+- `packages/ui-tars/electron-ipc/`：类型安全的 IPC（`backend/src/main/ipcRoutes` ⇄ `frontend/src/api.ts`）
+- `packages/ui-tars/shared/`：共享类型、常量、工具函数
+- `packages/ui-tars/action-parser/`：把模型输出解析成可执行动作
+
+> 说明：本分支已在 desktop 层面移除“远程电脑/远程浏览器”入口与路由，但底层包里可能仍存在 Remote 相关实现（未接入 GUI 入口）。
+
+## 文档索引
+
+- `docs/quick-start.md`：从源码启动与基本使用
+- `docs/setting.md`：设置项说明（VLM/循环/报告等）
+- `docs/preset.md`：Preset 的导入/管理
+- `docs/sdk.md`：SDK（实验性）说明
+- `docs/deployment.md`：模型端点部署参考（可选）
+
+## 范围说明（远程能力）
+
+本分支**刻意移除了**远程电脑/远程浏览器操作能力：
+
+- 不包含任何远程资源申请/授权/代理链路
+- UI 中不提供远程相关入口
+- 仅保留本地 Computer/Browser Operator 与运行可视化、控制中断、配置系统等核心功能

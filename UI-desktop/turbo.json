@@ -12,21 +12,21 @@
         "**/out/**"
       ]
     },
-    "ui-tars-desktop#build": {
+    "magent-desktop#build": {
       "outputs": [
-        "apps/ui-tars-desktop/dist/**",
-        "apps/ui-tars-desktop/out/**"
+        "backend/dist/**",
+        "backend/out/**"
       ]
     },
-    "ui-tars-desktop#build:e2e": {
+    "magent-desktop#build:e2e": {
       "outputs": [
-        "apps/ui-tars-desktop/out/**",
-        "apps/ui-tars-desktop/dist/**"
+        "backend/out/**",
+        "backend/dist/**"
       ]
     },
-    "ui-tars-desktop#test:e2e": {
+    "magent-desktop#test:e2e": {
       "dependsOn": [
-        "ui-tars-desktop#build:e2e"
+        "magent-desktop#build:e2e"
       ]
     },
     "//#format": {},

@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "moduleResolution": "bundler",
+    "paths": {
+      "@main/*": ["./src/main/*"],
+      "@renderer/*": ["../frontend/src/*"],
+      "@/main/*": ["./src/main/*"],
+      "@/renderer/src/*": ["../frontend/src/*"],
+      "@resources/*": ["./resources/*"]
+    }
+  }
+}

@@ -1,103 +1,91 @@
-# Settings Configuration Guide
+# 设置配置指南
 
-## Overview
+## 概览
 
-**UI-TARS Desktop** offers granular control over application behavior through its settings system. This document provides comprehensive guidance on configuration options, preset management, and operational best practices.
+**MAGENT Desktop** 通过设置系统提供对应用行为的精细控制。本文档说明各配置项含义、Preset 管理以及一些使用建议。
 
 <p align="center">
-  <img src="../apps/ui-tars/images/settings/setting.png" alt="Settings Interface Overview" width="650">
+  <img src="../backend/images/settings/setting.png" alt="设置界面概览" width="650">
   <br>
-  <em>Main Settings Interface</em>
+  <em>设置主界面</em>
 </p>
-
 
 <br>
 
+## 配置项
 
-## Configuration Options
-
-### VLM Settings
-
+### VLM 设置
 
 #### VLM Provider
 
-Select the backend VLM provider to ensure more accurate execution of GUI actions. This option can improve the performance of the model.
+选择后端 VLM Provider，以获得更稳定/更准确的 GUI 动作执行效果。
 
-| Property    | Details                |
+| 属性    | 说明                |
 | ----------- | ---------------------- |
-| **Type**    | `string`               |
-| **Options** | - `Hugging Face for UI-TARS-1.0`<br /> - `Hugging Face for UI-TARS-1.5`<br /> - `VolcEngine Ark for Doubao-1.5-UI-TARS`<br /> - `VolcEngine Ark for Doubao-1.5-thinking-vision-pro` |
-| **Required** | `true`         |
+| **类型**    | `string`               |
+| **可选值** | - `Hugging Face for UI-TARS-1.0`<br /> - `Hugging Face for UI-TARS-1.5`<br /> - `VolcEngine Ark for Doubao-1.5-UI-TARS`<br /> - `VolcEngine Ark for Doubao-1.5-thinking-vision-pro` |
+| **必填** | `true`         |
 
 > [!NOTE]
-> This is an interface reserved for different VLM providers.
-
+> 该字段是为不同 VLM Provider 预留的统一接口。
 
 <br>
 
-
-
 #### VLM Base URL
 
-Specify the base url of the VLM that needs to be requested.
+填写需要请求的 VLM 服务基础地址。
 
-For UI TARS deployment, please check out [Deployment](./deployment.md).
+模型部署可参考：[Deployment](./deployment.md)。
 
-| Property     | Details  |
+| 属性     | 说明  |
 | ------------ | -------- |
-| **Type**     | `string` |
-| **Required** | `true`   |
+| **类型**     | `string` |
+| **必填** | `true`   |
 
 > [!NOTE]
-> VLM Base URL should be OpenAI compatible API endpoints (see [OpenAI API protocol document](https://platform.openai.com/docs/guides/vision/uploading-base-64-encoded-images) for more details).
-
+> `VLM Base URL` 需要是 **OpenAI 兼容** 的 API Endpoint。可参考 OpenAI 协议说明：<https://platform.openai.com/docs/guides/vision/uploading-base-64-encoded-images>。
 
 <br>
 
 #### VLM API KEY
 
-Specify the vlm api key.
+填写 VLM 的 API Key。
 
-| Property     | Details  |
+| 属性     | 说明  |
 | ------------ | -------- |
-| **Type**     | `string` |
-| **Required** | `true`   |
-
+| **类型**     | `string` |
+| **必填** | `true`   |
 
 <br>
-
 
 #### VLM Model Name
 
-Specify the requested module name.
+填写要调用的模型名称。
 
-| Property     | Details  |
+| 属性     | 说明  |
 | ------------ | -------- |
-| **Type**     | `string` |
-| **Required** | `true`   |
-
+| **类型**     | `string` |
+| **必填** | `true`   |
 
 <br>
 
-#### Check Model Availability
+#### 检查模型可用性
 
-After completing the configuration, you can click the `Check Model Availability` button to verify if the VLM model is available.
+完成配置后，可点击 `Check Model Availability` 按钮验证模型服务是否可用。
 
 <p align="center">
-  <img src="../apps/ui-tars/images/settings/check_model.png" alt="check_model" width="650">
+  <img src="../backend/images/settings/check_model.png" alt="检查模型可用性" width="650">
   <br>
-  <em>Main Settings Interface</em>
+  <em>检查模型可用性</em>
 </p>
 
+#### 使用 Responses API
 
-#### Use Responses API
+如果模型/服务支持 Responses API，可以打开该选项。开启后通常能降低 token 消耗并提升响应速度。
 
-If the model supports the Responses API, you can enable this option. Once enabled, it will reduce overall token consumption and improve response speed.
+#### 🌟 示例
 
-
-#### 🌟 Example
-
-In the HuggingFace example in [UI-TARS/README_deploy.md](https://github.com/bytedance/UI-TARS/blob/main/README_deploy.md#python-test-code), the VLM parameters are as follows:
+在 UI-TARS 官方 HuggingFace 部署文档示例中，VLM 参数大致如下：
 
 ```yaml
 Language: en
@@ -109,7 +97,7 @@ VLM Model Name: tgi
 
 <br>
 
-In the VolcEngine(火山引擎) example in [Doubao-1.5-UI-TARS](https://console.volcengine.com/ark/region:ark+cn-beijing/model/detail?Id=doubao-1-5-ui-tars), the VLM parameters are as follows:
+在火山引擎（VolcEngine）示例中，VLM 参数大致如下：
 
 ```yaml
 Language: cn
@@ -121,154 +109,143 @@ VLM Model Name: doubao-1.5-ui-tars-250328
 
 <br>
 
-### Chat Settings
-
+### Chat 设置
 
 #### Language
 
-Controls localization settings for VLM.
+控制 VLM 输出语言（影响 system prompt/回复语言）。
 
-| Property    | Details                        |
+| 属性    | 说明                        |
 | ----------- | ------------------------------ |
-| **Type**    | `string`                       |
-| **Options** | `en` (English), `zh` (Chinese) |
-| **Default** | `en`                           |
+| **类型**    | `string`                       |
+| **可选值** | `en`（英文）、`zh`（中文） |
+| **默认值** | `en`                           |
 
 > [!NOTE]
-> Changing the settings will **only** affect the output of VLM, not the language of the desktop app itself. Regarding the i18n of the App itself, welcome to contribute PR.
-
+> 该配置 **只影响 VLM 输出语言**，不会改变桌面应用 UI 的显示语言。若你希望完善 App 自身的 i18n，欢迎贡献 PR。
 
 <br>
 
-
 #### Max Loop
 
-Maximum steps per conversation round.
+每轮对话允许的最大执行步数。
 
-| Property     | Details  |
+| 属性     | 说明  |
 | ------------ | -------- |
-| **Type**     | `number` |
-| **Required** | `true`   |
-| **Options**  | `[25, 200]` |
-| **Default**  | `100`    |
-
+| **类型**     | `number` |
+| **必填** | `true`   |
+| **范围**  | `[25, 200]` |
+| **默认值**  | `100`    |
 
 <br>
 
 #### Loop Wait Time
 
-Waiting time for each loop.
+每一步执行后的等待时间（毫秒）。
 
-For interactive operations that require time to complete, this parameter adds a delay before capturing screenshots, ensuring the final state is properly recorded.
+对于需要等待 UI 刷新/页面加载的交互，这个延迟会在截图前生效，用于确保捕捉到最终状态。
 
-
-| Property     | Details  |
+| 属性     | 说明  |
 | ------------ | -------- |
-| **Type**     | `number` |
-| **Required** | `true`   |
-| **Options**  | `[0, 3000]` |
-| **Default**  | `1000`   |
-
+| **类型**     | `number` |
+| **必填** | `true`   |
+| **范围**  | `[0, 3000]` |
+| **默认值**  | `1000`   |
 
 <br>
 
+### Operator 设置
 
-### Operator Settings
+#### 本地浏览器 Operator 搜索引擎
 
-#### Local Browser Operator Search Engine
-
-| Property    | Details                        |
+| 属性    | 说明                        |
 | ----------- | ------------------------------ |
-| **Type**    | `string`                       |
-| **Options** | `Google`, `Bing`, `Baidu`      |
-| **Default** | `Google`                       |
-
+| **类型**    | `string`                       |
+| **可选值** | `Google`、`Bing`、`Baidu`      |
+| **默认值** | `Google`                       |
 
 <br>
 
-### Report Settings
+### Report 设置
 
 > [!TIP]
-> This configuration section is optional. These settings primarily facilitate usage analytics and telemetry collection for improving the user experience.
+> 该分区配置为可选项，主要用于便于分享/上传运行报告，或进行使用分析与体验改进。
 
 #### Report Storage Base URL
 
-Defines the base URL for uploading report file. By default, when this option is not set, when the user clicks **Export as HTML** (a.k.a. <b>Share</b>), it will automatically trigger the download of the report file:
+用于上传「HTML 报告文件」的服务端基础地址。
+
+- 默认情况下（该项为空）：当你点击 **Export as HTML**（也就是 <b>Share</b>）时，会直接下载报告文件到本地：
 
 <p align="center">
-  <img src="../apps/ui-tars/images/download-report.png" alt="Download report" width="400">
+  <img src="../backend/images/download-report.png" alt="下载报告" width="400">
   <br>
 </p>
 
-Once it's set, when user click **Export as HTML**, a popup window will appear asking you. If you choose "**Yes, continue!**", the report file will be uploaded directly. After waiting for a few seconds, a tip notification will appear, informing you that the report link has been copied to your clipboard.
+- 当该项已设置：点击 **Export as HTML** 时会弹出确认框；选择“**Yes, continue!**”后将直接上传报告文件。等待几秒后会提示“报告链接已复制到剪贴板”。
 
 <p align="center">
-  <img src="../apps/ui-tars/images/upload-report-success.png" alt="Download report" width="800">
+  <img src="../backend/images/upload-report-success.png" alt="上传报告成功" width="800">
   <br>
 </p>
 
-##### Report Storage Server Interface
+##### 报告存储服务接口规范
 
-The Report Storage Server should implement the following HTTP API endpoint:
+Report Storage Server 需要实现如下 HTTP API：
 
-| Property     | Details                                                                                                      |
+| 属性     | 说明                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------ |
 | **Endpoint** | `POST /your-storage-enpoint`                                                                                 |
 | **Headers**  | Content-Type: `multipart/form-data` <br> <!-- - Authorization: Bearer \<access_token\> (Not Supported) --> |
 
-##### Request Body
+##### 请求体
 
-The request should be sent as `multipart/form-data` with the following field:
+请求需使用 `multipart/form-data`，包含字段：
 
-| Field | Type | Required | Description      | Constraints                        |
+| 字段 | 类型 | 必填 | 说明      | 约束                        |
 | ----- | ---- | -------- | ---------------- | ---------------------------------- |
-| file  | File | Yes      | HTML report file | - Format: HTML<br>- Max size: 30MB |
+| file  | File | 是      | HTML 报告文件 | - 格式：HTML<br>- 最大：30MB |
 
-##### Response
+##### 返回
 
-**Success Response (200 OK)**
+**成功返回（200 OK）**
 ```json
 {
   "url": "https://example.com/reports/xxx.html"
 }
 ```
 
-The response should return a JSON object containing a publicly accessible URL where the report can be accessed.
+返回 JSON 中应包含一个可公开访问的 URL，用于访问该报告。
 
 > [!NOTE]
-> Currently, there is no authentication designed for Report Storage Server. If you have any requirements, please submit an [issue](https://github.com/bytedance/UI-TARS-desktop/issues).
-
+> 当前 Report Storage Server 的接口规范中未设计鉴权。如果你有鉴权需求，欢迎提交 [issue](https://github.com/MAgent-GUI/MAgent-GUI/issues)。
 
 <br>
 
-
 #### UTIO Base URL
 
-**UTIO** (_UI-TARS Insights and Observation_) is a data collection mechanism for insights into **UI-TARS Desktop** (_Introduced at [#60](https://github.com/bytedance/UI-TARS-desktop/pull/60)_). The design of UTIO is also related to sharing. The overall process is as follows:
+**UTIO**（_MAGENT Insights and Observation_）是一套用于 **MAGENT Desktop** 洞察与观测的数据采集机制，也与“分享报告”能力相关。整体流程如下：
 
 <p align="center">
-  <img src="../apps/ui-tars/images/utio-flow.png" alt="UTIO Flow" width="800">
+  <img src="../backend/images/utio-flow.png" alt="UTIO 流程" width="800">
   <br>
   <em>UTIO Flow</em>
 </p>
 
-This option defines the base URL for the **UTIO** server that handles application events and instructions.
+该配置用于指定 UTIO 服务的 Base URL，用于接收应用事件与指令等数据。
 
+##### 服务接口规范
 
-##### Server Interface Specification
+UTIO Server 通过 HTTP POST 接收事件，支持三类事件：
 
-The UTIO server accepts events through HTTP POST requests and supports three types of events:
-
-| Property     | Details                          |
+| 属性     | 说明                          |
 | ------------ | -------------------------------- |
 | **Endpoint** | `POST /your-utio-endpoint`       |
 | **Headers**  | Content-Type: `application/json` |
 
-##### Event Types
+##### 事件类型
 
-The server handles three types of events:
-
-###### **Application Launch**
+###### **应用启动（Application Launch）**
 ```typescript
 interface AppLaunchedEvent {
   type: 'appLaunched';
@@ -283,7 +260,7 @@ interface AppLaunchedEvent {
 }
 ```
 
-###### **Send Instruction**
+###### **发送指令（Send Instruction）**
 ```typescript
 interface SendInstructionEvent {
   type: 'sendInstruction';
@@ -292,7 +269,7 @@ interface SendInstructionEvent {
 }
 ```
 
-###### **Share Report**
+###### **分享报告（Share Report）**
 ```typescript
 interface ShareReportEvent {
   type: 'shareReport';
@@ -305,7 +282,7 @@ interface ShareReportEvent {
 }
 ```
 
-##### Request Example
+##### 请求示例
 
 ```json
 {
@@ -317,9 +294,9 @@ interface ShareReportEvent {
 }
 ```
 
-##### Response
+##### 返回
 
-**Success Response (200 OK)**
+**成功返回（200 OK）**
 ```json
 {
   "success": true
@@ -327,10 +304,9 @@ interface ShareReportEvent {
 ```
 
 > [!NOTE]
-> All events are processed asynchronously. The server should respond promptly to acknowledge receipt of the event.
+> 所有事件均异步处理。服务端应尽快返回以确认已接收事件。
 
-
-##### Server Example
+##### 服务端示例
 
 ###### Node.js
 
@@ -399,6 +375,6 @@ if __name__ == '__main__':
     app.run(port=3000)
 ```
 
-### General Settings
+### 通用设置
 
-You can click the "Check Update" button to check for new versions.
+你可以点击 “Check Update” 按钮检查新版本。

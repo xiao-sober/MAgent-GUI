@@ -1,12 +1,12 @@
-# @ui-tars/sdk Guide (Experimental)
+# @ui-tars/sdk 指南（实验性）
 
 [![NPM Downloads](https://img.shields.io/npm/d18m/@ui-tars/sdk)](https://www.npmjs.com/package/@ui-tars/sdk) [![codecov](https://codecov.io/gh/bytedance/UI-TARS-desktop/graph/badge.svg?component=ui_tars_sdk)](https://app.codecov.io/gh/bytedance/UI-TARS-desktop/components/ui_tars_sdk)
 
-## Overview
+## 概览
 
-`@ui-tars/sdk` is a powerful cross-platform(ANY device/platform) toolkit for building GUI automation agents.
+`@ui-tars/sdk` 是一个强大的跨平台（可运行在任意设备/平台）GUI 自动化 Agent 工具包。
 
-It provides a flexible framework to create agents that can interact with graphical user interfaces through various operators. It supports running on both **Node.js** and the **Web Browser**
+它提供了一套可扩展框架：通过不同的 Operator（电脑/网页/移动端等）让 Agent 感知屏幕并执行动作。SDK 同时支持运行在 **Node.js** 与 **Web 浏览器** 环境中。
 
 ```mermaid
 classDiagram
@@ -50,13 +50,13 @@ classDiagram
     Operator <|.. MobileOperator
 ```
 
-## Try it out
+## 快速体验
 
 ```bash
 npx @ui-tars/cli start
 ```
 
-Input your UI-TARS Model Service Config(`baseURL`, `apiKey`, `model`), then you can control your computer with CLI.
+按照提示输入你的 UI-TARS 模型服务配置（`baseURL`、`apiKey`、`model`），即可在 CLI 中控制电脑。
 
 ```
 Need to install the following packages:
@@ -68,7 +68,7 @@ Ok to proceed? (y) y
 └
 ```
 
-## Agent Execution Process
+## Agent 执行流程
 
 ```mermaid
 sequenceDiagram
@@ -102,16 +102,15 @@ sequenceDiagram
     deactivate user
 ```
 
+### 基础用法
 
-### Basic Usage
+基础用法主要来自 `@ui-tars/sdk` 包。下面是一个最小示例：
 
-Basic usage is largely derived from package `@ui-tars/sdk`, here's a basic example of using the SDK:
-
-> Note: Using `nut-js`(cross-platform computer control tool) as the operator, you can also use or customize other operators. NutJS operator that supports common desktop automation actions:
-> - Mouse actions: click, double click, right click, drag, hover
-> - Keyboard input: typing, hotkeys
-> - Scrolling
-> - Screenshot capture
+> 说明：示例使用 `nut-js`（跨平台电脑控制工具）作为 Operator。你也可以使用/自定义其他 Operator。NutJS Operator 通常支持：
+> - 鼠标：单击、双击、右键、拖拽、悬停
+> - 键盘：输入、快捷键
+> - 滚动
+> - 截图
 
 ```ts
 import { GUIAgent } from '@ui-tars/sdk';
@@ -135,9 +134,9 @@ const guiAgent = new GUIAgent({
 await guiAgent.run('send "hello world" to x.com');
 ```
 
-### Handling Abort Signals
+### 处理中断（Abort Signal）
 
-You can abort the agent by passing a `AbortSignal` to the GUIAgent `signal` option.
+你可以在 `GUIAgent` 的 `signal` 选项中传入 `AbortSignal` 来中断 Agent。
 
 ```ts
 const abortController = new AbortController();
@@ -153,34 +152,34 @@ process.on('SIGINT', () => {
 });
 ```
 
-## Configuration Options
+## 配置项
 
-The `GUIAgent` constructor accepts the following configuration options:
+`GUIAgent` 构造函数支持如下配置：
 
-- `model`: Model configuration(OpenAI-compatible API) or custom model instance
-  - `baseURL`: API endpoint URL
-  - `apiKey`: API authentication key
-  - `model`: Model name to use
-  - more options see [OpenAI API](https://platform.openai.com/docs/guides/vision/uploading-base-64-encoded-images)
-- `operator`: Instance of an operator class that implements the required interface
-- `signal`: AbortController signal for canceling operations
-- `onData`: Callback for receiving agent data/status updates
-  - `data.conversations` is an array of objects, **IMPORTANT: is delta, not the whole conversation history**, each object contains:
-    - `from`: The role of the message, it can be one of the following:
-      - `human`: Human message
-      - `gpt`: Agent response
-      - `screenshotBase64`: Screenshot base64
-    - `value`: The content of the message
-  - `data.status` is the current status of the agent, it can be one of the following:
-    - `StatusEnum.INIT`: Initial state
-    - `StatusEnum.RUNNING`: Agent is actively executing
-    - `StatusEnum.END`: Operation completed
-    - `StatusEnum.MAX_LOOP`: Maximum loop count reached
-- `onError`: Callback for error handling
-- `systemPrompt`: Optional custom system prompt
-- `maxLoopCount`: Maximum number of interaction loops (default: 25)
+- `model`：模型配置（OpenAI 兼容 API）或自定义 Model 实例
+  - `baseURL`：API Endpoint 地址
+  - `apiKey`：API 鉴权 key
+  - `model`：模型名
+  - 更多选项可参考 [OpenAI API](https://platform.openai.com/docs/guides/vision/uploading-base-64-encoded-images)
+- `operator`：实现 Operator 接口的实例
+- `signal`：用于取消的 AbortController 信号
+- `onData`：接收执行过程数据/状态更新的回调
+  - `data.conversations` 是一个数组，**注意：它是增量 delta，不是完整历史**。每个对象包含：
+    - `from`：消息角色，例如：
+      - `human`：用户消息
+      - `gpt`：Agent 回复
+      - `screenshotBase64`：截图 base64
+    - `value`：消息内容
+  - `data.status` 是当前 Agent 状态，例如：
+    - `StatusEnum.INIT`：初始化
+    - `StatusEnum.RUNNING`：执行中
+    - `StatusEnum.END`：结束
+    - `StatusEnum.MAX_LOOP`：达到最大循环次数
+- `onError`：错误回调
+- `systemPrompt`：可选自定义 system prompt
+- `maxLoopCount`：最大交互循环次数（默认：25）
 
-### Status flow
+### 状态流转
 
 ```mermaid
 stateDiagram-v2
@@ -193,15 +192,15 @@ stateDiagram-v2
     MAX_LOOP --> [*]
 ```
 
-## Advanced Usage
+## 高级用法
 
-### Operator Interface
+### Operator 接口
 
-When implementing a custom operator, you need to implement two core methods: `screenshot()` and `execute()`.
+实现自定义 Operator 时，需要实现两个核心方法：`screenshot()` 与 `execute()`。
 
-#### Initialize
+#### 初始化
 
-`npm init` to create a new operator package, configuration is as follows:
+使用 `npm init` 创建一个新的 operator 包，配置示例：
 
 ```json
 {
@@ -240,7 +239,7 @@ When implementing a custom operator, you need to implement two core methods: `sc
 
 #### screenshot()
 
-This method captures the current screen state and returns a `ScreenshotOutput`:
+此方法用于获取当前屏幕状态并返回 `ScreenshotOutput`：
 
 ```typescript
 interface ScreenshotOutput {
@@ -253,7 +252,7 @@ interface ScreenshotOutput {
 
 #### execute()
 
-This method performs actions based on model predictions. It receives an `ExecuteParams` object:
+此方法根据模型预测执行动作，接收 `ExecuteParams`：
 
 ```typescript
 interface ExecuteParams {
@@ -277,7 +276,7 @@ interface ExecuteParams {
 }
 ```
 
-Advanced sdk usage is largely derived from package `@ui-tars/sdk/core`, you can create custom operators by extending the base `Operator` class:
+更高级的用法通常来自 `@ui-tars/sdk/core`。你可以通过继承基础 `Operator` 类来实现自定义 Operator：
 
 ```typescript
 import {
@@ -327,15 +326,15 @@ export class CustomOperator extends Operator {
 }
 ```
 
-Required methods:
-- `screenshot()`: Captures the current screen state
-- `execute()`: Performs the requested action based on model predictions
+必需方法：
+- `screenshot()`：截图
+- `execute()`：执行动作
 
-Optional static properties:
-- `MANUAL`: Define the action spaces and description for UI-TARS Model understanding
-  - `ACTION_SPACES`: Define the action spaces and description for UI-TARS Model understanding
+可选静态属性：
+- `MANUAL`：定义动作空间与描述（用于 UI-TARS 模型理解）
+  - `ACTION_SPACES`：动作空间列表
 
-Loaded into `GUIAgent`:
+在 `GUIAgent` 中加载：
 
 ```ts
 const guiAgent = new GUIAgent({
@@ -348,9 +347,9 @@ const guiAgent = new GUIAgent({
 });
 ```
 
-### Custom Model Implementation
+### 自定义模型实现
 
-You can implement custom model logic by extending the `UITarsModel` class:
+你可以通过继承 `UITarsModel` 类来实现自定义模型调用逻辑：
 
 ```typescript
 class CustomUITarsModel extends UITarsModel {
@@ -378,11 +377,11 @@ const agent = new GUIAgent({
 });
 ```
 
-> Note: However, it is not recommended to implement a custom model because it contains a lot of data processing logic (including image transformations, scaling factors, etc.).
+> 注意：一般不推荐实现自定义 Model，因为其中包含大量数据处理逻辑（包括图片变换、缩放因子、坐标映射等）。
 
-### Planning
+### 规划（Planning）
 
-You can combine planning/reasoning models (such as OpenAI-o1, DeepSeek-R1) to implement complex GUIAgent logic for planning, reasoning, and execution:
+你可以组合规划/推理模型（例如 OpenAI-o1、DeepSeek-R1）来实现复杂的「规划 → 执行」工作流：
 
 ```ts
 const guiAgent = new GUIAgent({
@@ -412,5 +411,3 @@ for (const planning of planningList) {
   await guiAgent.run(planning);
 }
 ```
-
-

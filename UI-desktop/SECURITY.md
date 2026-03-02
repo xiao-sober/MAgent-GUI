@@ -10,10 +10,8 @@ Here are the versions are currently being supported with security updates.
 
 ## Reporting a Vulnerability
 
-If you find any vulnerability issue, please report it to https://github.com/bytedance/UI-TARS-desktop/security.
-We will get touch with you shortly.
+If you find a vulnerability, please report it via this repository's Security page (GitHub Security Advisories), or contact the maintainers privately.
 
 ## Security Advisories
 
 We will publish security advisories for the latest version.
-

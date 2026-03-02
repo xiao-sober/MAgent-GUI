@@ -1,69 +1,61 @@
-# Preset Management Guide
+# Preset 管理指南
 
 > [!IMPORTANT]  
-> Currently, **UI-TARS Desktop** does not directly provide server-side capabilities, so we do not provide a Preset for the open source community. welcome community developers to contribute your presets [here](../examples/presets/).
+> 当前 **MAGENT Desktop** 本身不提供服务端能力，因此我们不会提供面向开源社区的内置 Preset。欢迎社区开发者把自己的 Preset 提交到 `examples/presets/`。
 
-A **preset** is a collection of [settings](./setting.md)  (_Introduced at [#61](https://github.com/bytedance/UI-TARS-desktop/pull/61)_), **UI-TARS Desktop** supports import presets via `files` or `URLs`:
+Preset 是一组 [`setting.md`](./setting.md) 中配置项的集合。**MAGENT Desktop** 支持通过 `文件` 或 `URL` 导入 Preset：
 
 ```mermaid
 graph TD
-    A[Import Preset] --> B{Preset Type}
-    B -->|File| C[YAML File]
-    B -->|URL| D[URL Endpoint]
-    C --> E[Manual Updates 🔧]
-    D --> F[Auto Sync ⚡]
+    A[导入 Preset] --> B{Preset 类型}
+    B -->|文件| C[YAML 文件]
+    B -->|URL| D[URL 地址]
+    C --> E[手动更新 🔧]
+    D --> F[自动同步 ⚡]
 ```
 
 <br>
 
+## Preset 类型对比
 
-## Preset Types Comparison
-
-| Feature               | Local Presets          | Remote Presets         |
+| 特性 | 本地 Preset | 远程 Preset |
 |-----------------------|------------------------|------------------------|
-| **Storage**           | Device-local           | Cloud-hosted          |
-| **Update Mechanism**  | Manual                 | Automatic             |
-| **Access Control**    | Read/Write             | Read-Only             |
-| **Versioning**        | Manual                 | Git-integrated        |
-
-
+| **存储位置** | 设备本地 | 云端/HTTP 地址 |
+| **更新方式** | 手动 | 自动（可选） |
+| **读写权限** | 可读写 | 只读 |
+| **版本管理** | 手动 | 可结合 Git |
 
 <br>
 
+## 示例
 
-## Examples
+### 从文件导入
 
-### Import from file
+**MAGENT Desktop** 支持从本地文件导入 Preset。文件解析成功后，设置会自动更新。
 
-**UI-TARS Desktop** supports importing presets from files. Once the file is parsed successfully, the settings will be automatically updated.
-
-| Function | Snapshot |
+| 功能 | 截图 |
 | --- | ---|
-| Open Setting |<img width="320" alt="image" src="../apps/ui-tars/images/preset/import-preset-from-local.png" /> |
-| Import Success | <img width="320" alt="image" src="../apps/ui-tars/images/preset/local_success.png" />|
-| Exception: Invalid Content | <img width="320" alt="image" src="../apps/ui-tars/images/preset/local_error.png" /> |
-
+| 打开设置 |<img width="320" alt="image" src="../backend/images/preset/import-preset-from-local.png" /> |
+| 导入成功 | <img width="320" alt="image" src="../backend/images/preset/local_success.png" />|
+| 异常：内容非法 | <img width="320" alt="image" src="../backend/images/preset/local_error.png" /> |
 
 <br>
 
+### 从 URL 导入
 
-### Import from URL
+**MAGENT Desktop** 也支持从 URL 导入 Preset。如果开启“自动更新”，应用每次启动时会自动拉取并同步。
 
-**UI-TARS Desktop** also supports importing presets from URLs. If automatic updates are set, presets will be automatically pulled every time the application is started.
-
-| Function | Snapshot |
+| 功能 | 截图 |
 | --- | ---|
-| Open Setting | <img width="320" alt="image" src="../apps/ui-tars/images/preset/import-preset-from-local.png" /> |
-| Import Success (Default) | <img width="320" alt="image" src="../apps/ui-tars/images/preset/remote_success.png" /> |
-
+| 打开设置 | <img width="320" alt="image" src="../backend/images/preset/import-preset-from-local.png" /> |
+| 导入成功（默认） | <img width="320" alt="image" src="../backend/images/preset/remote_success.png" /> |
 
 <br>
 
-
-### Preset Example
+### Preset 示例
 
 ```yaml
-name: UI TARS Desktop Example Preset
+name: MAGENT Desktop Example Preset
 language: en
 vlmProvider: Hugging Face for UI-TARS-1.5
 vlmBaseUrl: https://your-endpoint.huggingface.cloud/v1
@@ -73,5 +65,4 @@ reportStorageBaseUrl: https://your-report-storage-endpoint.com/upload
 utioBaseUrl: https://your-utio-endpoint.com/collect
 ```
 
-See all [example presets](../examples/presets).
-
+查看所有示例 Preset：`examples/presets/`。
