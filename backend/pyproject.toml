@@ -11,6 +11,7 @@ dependencies = [
   "pydantic>=2.6",
   "pydantic-settings>=2.2",
   "python-dotenv>=1.0",
+  "computer-control-mcp",
 ]
 
 [dependency-groups]
@@ -20,3 +21,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+computer-control-mcp = { path = "computer-control-mcp" }

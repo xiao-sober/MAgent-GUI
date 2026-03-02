@@ -50,6 +50,8 @@ def create_service_registry(settings: Settings) -> ServiceRegistry:
     llm_provider_config = _get_provider_config(llm_provider, model_keys=model_keys)
 
     llm_api_key = llm_provider_config.api_key if llm_provider_config else settings.llm_api_key
+    if not llm_api_key:
+        llm_api_key = settings.dashscope_api_key
     llm_base_url = llm_provider_config.base_url if llm_provider_config else ""
 
     if llm_provider in {"bailian", "dashscope"}:
@@ -61,9 +63,17 @@ def create_service_registry(settings: Settings) -> ServiceRegistry:
     else:
         llm = MockLLMService()
 
+    desktop_provider = settings.desktop_provider.strip().lower()
+    if desktop_provider in {"computer-control-mcp", "computer_control_mcp", "mcp"}:
+        from app.services.desktop.computer_control_mcp import ComputerControlMcpDesktopService
+
+        desktop = ComputerControlMcpDesktopService()
+    else:
+        desktop = MockDesktopService()
+
     return ServiceRegistry(
         llm=llm,
         vision=MockVisionService(),
         tools=MockToolService(),
-        desktop=MockDesktopService(),
+        desktop=desktop,
     )

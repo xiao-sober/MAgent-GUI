@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any
 
+from app.main.settings import get_settings
 from app.services.registry import ServiceRegistry
 
 
@@ -27,6 +28,7 @@ class TextChatAgent:
             self._on_event(event)
 
     async def run(self, message: str) -> TextChatOutput:
+        settings = get_settings()
         model_info: dict[str, Any] = {}
         resolution = getattr(self._services.llm, "model_resolution", None)
         if callable(resolution):
@@ -46,7 +48,14 @@ class TextChatAgent:
         buffer = ""
         last_emit = monotonic()
 
-        async for delta in self._services.llm.stream_complete(message):
+        extra_body: dict[str, Any] = {}
+        if bool(getattr(settings, "llm_enable_thinking", False)):
+            extra_body["enable_thinking"] = True
+            thinking_budget = int(getattr(settings, "llm_thinking_budget", 0) or 0)
+            if thinking_budget > 0:
+                extra_body["thinking_budget"] = thinking_budget
+
+        async for delta in self._services.llm.stream_complete(message, model=settings.llm_model, extra_body=extra_body or None):
             assistant_text += delta
             buffer += delta
 

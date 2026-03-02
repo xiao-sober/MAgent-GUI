@@ -17,4 +17,5 @@ def app(monkeypatch):
     monkeypatch.setenv("MODEL_KEYS_PATH", "configs/model_keys.example.json")
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("VISION_PROVIDER", "mock")
+    monkeypatch.setenv("DESKTOP_PROVIDER", "mock")
     return create_app()

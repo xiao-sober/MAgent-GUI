@@ -14,8 +14,8 @@ class ScreenActionRequest(BaseModel):
     action: str
     payload: Dict[str, Any] = Field(default_factory=dict)
     task_id: Optional[str] = None
+    dangerous: bool = False
 
 
 class ScreenActionResponse(BaseModel):
     result: Dict[str, Any] = Field(default_factory=dict)
-

@@ -11,5 +11,5 @@ router = APIRouter()
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(payload: ChatRequest, task_manager: TaskManager = Depends(get_task_manager)) -> ChatResponse:
-    task_id = await task_manager.create_chat_task(payload.message, task_id=payload.task_id)
-    return ChatResponse(task_id=task_id, assistant_text=f"已创建任务: {task_id}")
+    task_id, assistant_text = await task_manager.run_chat(payload.message, task_id=payload.task_id)
+    return ChatResponse(task_id=task_id, assistant_text=assistant_text)
