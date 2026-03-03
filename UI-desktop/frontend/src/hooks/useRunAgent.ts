@@ -68,15 +68,13 @@ export const useRunAgent = () => {
       !(ensurePermissions?.accessibility && ensurePermissions?.screenCapture)
     ) {
       const permissionsText = [
-        !ensurePermissions?.screenCapture ? 'screenCapture' : '',
-        !ensurePermissions?.accessibility ? 'Accessibility' : '',
+        !ensurePermissions?.screenCapture ? '屏幕捕获' : '',
+        !ensurePermissions?.accessibility ? '辅助功能' : '',
       ]
         .filter(Boolean)
-        .join(' and ');
+        .join('、');
 
-      toast.warning(
-        `Please grant the required permissions(${permissionsText})`,
-      );
+      toast.warning(`请授予所需权限（${permissionsText}）`);
       return;
     }
 

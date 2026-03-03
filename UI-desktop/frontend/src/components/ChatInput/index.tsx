@@ -102,7 +102,7 @@ const ChatInput = ({
 
     console.log('startRun', instructions, restUserData);
 
-    let history = chatMessages;
+    const history = chatMessages;
 
     const session = await getSession(sessionId);
     await updateSession(sessionId, {
@@ -182,8 +182,7 @@ const ChatInput = ({
             </TooltipTrigger>
             <TooltipContent>
               <p className="whitespace-pre-line">
-                Send your final instructions when you are done for the
-                agent&apos;s &apos;CALL_USER&apos;.
+                当智能体请求你接管（CALL_USER）时，请在完成操作后发送你的最终指令。
               </p>
             </TooltipContent>
           </Tooltip>
@@ -215,9 +214,9 @@ const ChatInput = ({
                 ? `${savedInstructions}`
                 : running && lastHumanMessage && messages?.length > 1
                   ? lastHumanMessage
-                  : 'What can I do for you today?'
+                  : '今天我能帮你做什么？'
             }
-            className="min-h-[120px] rounded-2xl resize-none px-4 pb-16" // 调整内边距
+            className="min-h-[120px] rounded-2xl resize-none px-4 pb-16"
             value={localInstructions}
             disabled={running || disabled}
             onChange={(e) => setLocalInstructions(e.target.value)}

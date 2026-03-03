@@ -23,13 +23,15 @@
 | 属性    | 说明                |
 | ----------- | ---------------------- |
 | **类型**    | `string`               |
-| **可选值** | - `Hugging Face for UI-TARS-1.0`<br /> - `Hugging Face for UI-TARS-1.5`<br /> - `VolcEngine Ark for Doubao-1.5-UI-TARS`<br /> - `VolcEngine Ark for Doubao-1.5-thinking-vision-pro` |
+| **可选值** | - `MAGENT UI-TARS 1.0 (Hugging Face)`<br /> - `MAGENT UI-TARS 1.5 (Hugging Face)`<br /> - `MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)`<br /> - `MAGENT Doubao 1.5 Thinking-Vision-Pro (VolcEngine Ark)`<br /> - `MAGENT Qwen-VL (OpenAI Compatible)` |
 | **必填** | `true`         |
 
 > [!NOTE]
 > 该字段是为不同 VLM Provider 预留的统一接口。
 
 <br>
+
+更多 Prompt 版本差异说明见 [VLM Provider / Prompt 版本说明](./vlm-provider-prompts.md)。
 
 #### VLM Base URL
 
@@ -89,7 +91,7 @@
 
 ```yaml
 Language: en
-VLM Provider: Hugging Face for UI-TARS-1.5
+VLM Provider: MAGENT UI-TARS 1.5 (Hugging Face)
 VLM Base URL: https:xxx
 VLM API KEY: hf_xxx
 VLM Model Name: tgi
@@ -101,7 +103,7 @@ VLM Model Name: tgi
 
 ```yaml
 Language: cn
-VLM Provider: VolcEngine Ark for Doubao-1.5-UI-TARS
+VLM Provider: MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)
 VLM Base URL: https://ark.cn-beijing.volces.com/api/v3
 VLM API KEY: ARK_API_KEY
 VLM Model Name: doubao-1.5-ui-tars-250328

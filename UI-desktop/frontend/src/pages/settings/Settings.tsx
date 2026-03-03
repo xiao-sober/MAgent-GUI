@@ -47,7 +47,7 @@ import { REPO_OWNER, REPO_NAME } from '@main/shared/constants';
 const formSchema = z.object({
   language: z.enum(['en', 'zh']),
   vlmProvider: z.nativeEnum(VLMProviderV2, {
-    message: 'Please select a VLM Provider to enhance resolution',
+    message: '请选择 VLM Provider 以提升分辨率',
   }),
   vlmBaseUrl: z.string().url(),
   vlmApiKey: z.string().min(1),
@@ -60,10 +60,10 @@ const formSchema = z.object({
 });
 
 const SECTIONS = {
-  vlm: 'VLM Settings',
-  chat: 'Chat Settings',
-  report: 'Report Settings',
-  general: 'General',
+  vlm: 'VLM 设置',
+  chat: '对话设置',
+  report: '报告设置',
+  general: '通用',
 } as const;
 
 export default function Settings() {
@@ -94,10 +94,10 @@ export default function Settings() {
         });
         return;
       } else if (!detail.isPackaged) {
-        toast.info('Unpackaged version does not support update check!');
+        toast.info('未打包版本不支持检查更新！');
       } else {
-        toast.success('No update available', {
-          description: `current version: ${detail.currentVersion} is the latest version`,
+        toast.success('暂无更新', {
+          description: `当前版本：${detail.currentVersion} 已是最新版本`,
           position: 'top-right',
           richColors: true,
         });
@@ -118,7 +118,7 @@ export default function Settings() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      language: 'en',
+      language: 'zh',
       vlmBaseUrl: '',
       vlmApiKey: '',
       vlmModelName: '',
@@ -196,11 +196,10 @@ export default function Settings() {
 
     try {
       await updatePresetFromRemote();
-      toast.success('Preset updated successfully');
+      toast.success('预设更新成功');
     } catch (error) {
-      toast.error('Failed to update preset', {
-        description:
-          error instanceof Error ? error.message : 'Unknown error occurred',
+      toast.error('更新预设失败', {
+        description: error instanceof Error ? error.message : '发生未知错误',
       });
     }
   };
@@ -210,7 +209,7 @@ export default function Settings() {
     e.stopPropagation();
 
     await window.electron.setting.resetPreset();
-    toast.success('Reset to manual mode successfully', {
+    toast.success('已成功切换为手动模式', {
       duration: 1500,
     });
   };
@@ -218,57 +217,62 @@ export default function Settings() {
   const handleClearSettings = async () => {
     try {
       await clearSetting();
-      toast.success('All settings cleared successfully');
+      toast.success('已清空所有设置');
     } catch (error) {
-      toast.error('Failed to clear settings', {
-        description:
-          error instanceof Error ? error.message : 'Unknown error occurred',
+      toast.error('清空设置失败', {
+        description: error instanceof Error ? error.message : '发生未知错误',
       });
     }
   };
 
   return (
-    <div className="h-screen flex flex-col bg-white">
+    <div className="min-h-screen flex flex-col bg-transparent">
       <DragArea />
 
-      <div className="flex-1 flex gap-4 p-6 overflow-hidden">
-        <Tabs
-          orientation="vertical"
-          value={activeSection}
-          onValueChange={scrollToSection}
-          className="w-34 shrink-0"
-        >
-          <TabsList className="flex flex-col h-auto bg-transparent p-0">
-            {Object.entries(SECTIONS).map(([key, label]) => (
-              <TabsTrigger
-                key={key}
-                value={key}
-                className="justify-start w-full rounded-none border-0 border-l-4 data-[state=active]:shadow-none data-[state=active]:border-primary mb-1"
-              >
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+      <div className="flex-1 px-6 pb-6 pt-4 overflow-hidden">
+        <div className="grid h-full grid-cols-[220px_minmax(0,1fr)] gap-6">
+          <Tabs
+            orientation="vertical"
+            value={activeSection}
+            onValueChange={scrollToSection}
+            className="w-full"
+          >
+            <TabsList className="magent-tabs-rail flex flex-col h-auto bg-transparent p-0 gap-1 border-0 shadow-none">
+              {Object.entries(SECTIONS).map(([key, label]) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  className="justify-start w-full rounded-lg border border-transparent px-3 py-2 text-sm data-[state=active]:border-primary/40 data-[state=active]:bg-primary/10 data-[state=active]:text-foreground"
+                >
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
-        <ScrollArea className="flex-1">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <ScrollArea className="magent-panel flex-1 overflow-hidden">
+            <Form {...form}>
+              <form
+                onSubmit={form.handleSubmit(onSubmit)}
+                className="space-y-10 p-6"
+              >
               <div
                 id="vlm"
                 ref={(el) => {
                   sectionRefs.current.vlm = el;
                 }}
-                className="space-y-6 ml-1 mr-4"
+                className="space-y-6"
               >
-                <h2 className="text-lg font-medium">{SECTIONS.vlm}</h2>
+                <h2 className="text-base font-display tracking-[0.18em] text-foreground/80">
+                  {SECTIONS.vlm}
+                </h2>
                 {!isRemoteAutoUpdatedPreset && (
                   <Button
                     type="button"
                     variant="outline"
                     onClick={handlePresetModal}
                   >
-                    Import Preset Config
+                    导入预设配置
                   </Button>
                 )}
                 {isRemoteAutoUpdatedPreset && (
@@ -286,17 +290,17 @@ export default function Settings() {
                   render={({ field }) => {
                     return (
                       <FormItem>
-                        <FormLabel>Language</FormLabel>
+                        <FormLabel>语言</FormLabel>
                         <Select
                           disabled={isRemoteAutoUpdatedPreset}
                           onValueChange={field.onChange}
                           value={field.value}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder="Select language" />
+                            <SelectValue placeholder="选择语言" />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="en">English</SelectItem>
+                            <SelectItem value="en">英语</SelectItem>
                             <SelectItem value="zh">中文</SelectItem>
                           </SelectContent>
                         </Select>
@@ -318,7 +322,7 @@ export default function Settings() {
                           value={field.value}
                         >
                           <SelectTrigger>
-                            <SelectValue placeholder="Select VLM provider" />
+                            <SelectValue placeholder="选择 VLM Provider" />
                           </SelectTrigger>
                           <SelectContent>
                             {Object.values(VLMProviderV2).map((provider) => (
@@ -343,7 +347,7 @@ export default function Settings() {
                       <FormControl>
                         <Input
                           disabled={isRemoteAutoUpdatedPreset}
-                          placeholder="Enter VLM Base URL"
+                          placeholder="请输入 VLM Base URL"
                           {...field}
                         />
                       </FormControl>
@@ -361,7 +365,7 @@ export default function Settings() {
                       <FormControl>
                         <Input
                           disabled={isRemoteAutoUpdatedPreset}
-                          placeholder="Enter VLM API_Key"
+                          placeholder="请输入 VLM API Key"
                           {...field}
                         />
                       </FormControl>
@@ -374,11 +378,11 @@ export default function Settings() {
                   name="vlmModelName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>VLM Model Name</FormLabel>
+                      <FormLabel>VLM 模型名称</FormLabel>
                       <FormControl>
                         <Input
                           disabled={isRemoteAutoUpdatedPreset}
-                          placeholder="Enter VLM Model Name"
+                          placeholder="请输入模型名称"
                           {...field}
                         />
                       </FormControl>
@@ -392,9 +396,11 @@ export default function Settings() {
                 ref={(el) => {
                   sectionRefs.current.chat = el;
                 }}
-                className="space-y-6 pt-6 ml-1 mr-4"
+                className="magent-section space-y-6"
               >
-                <h2 className="text-lg font-medium">{SECTIONS.chat}</h2>
+                <h2 className="text-base font-display tracking-[0.18em] text-foreground/80">
+                  {SECTIONS.chat}
+                </h2>
                 <FormField
                   control={form.control}
                   name="maxLoopCount"
@@ -402,12 +408,12 @@ export default function Settings() {
                     // console.log('field', field);
                     return (
                       <FormItem>
-                        <FormLabel>Max Loop</FormLabel>
+                        <FormLabel>最大循环次数</FormLabel>
                         <FormControl>
                           <Input
                             type="number"
                             // disabled={isRemoteAutoUpdatedPreset}
-                            placeholder="Enter a number between 25-200"
+                            placeholder="请输入 25-200 之间的数字"
                             {...field}
                             value={field.value === 0 ? '' : field.value}
                             onChange={(e) =>
@@ -425,12 +431,12 @@ export default function Settings() {
                   name="loopIntervalInMs"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Loop Wait Time (ms)</FormLabel>
+                      <FormLabel>循环等待时间（毫秒）</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
                           // disabled={isRemoteAutoUpdatedPreset}
-                          placeholder="Enter a number between 0-3000"
+                          placeholder="请输入 0-3000 之间的数字"
                           {...field}
                           value={field.value === 0 ? '' : field.value}
                           onChange={(e) =>
@@ -448,7 +454,7 @@ export default function Settings() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        Search engine for {BROWSER_OPERATOR}:
+                        用于 {BROWSER_OPERATOR} 的搜索引擎：
                       </FormLabel>
                       <Select
                         onValueChange={field.onChange}
@@ -456,7 +462,7 @@ export default function Settings() {
                       >
                         <FormControl>
                           <SelectTrigger className="w-[124px]">
-                            <SelectValue placeholder="Select a search engine" />
+                            <SelectValue placeholder="选择搜索引擎" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -487,7 +493,7 @@ export default function Settings() {
                                 alt="Baidu"
                                 className="w-4 h-4"
                               />
-                              <span>Baidu</span>
+                              <span>百度</span>
                             </div>
                           </SelectItem>
                         </SelectContent>
@@ -502,16 +508,18 @@ export default function Settings() {
                 ref={(el) => {
                   sectionRefs.current.report = el;
                 }}
-                className="space-y-6 pt-6 ml-1 mr-4"
+                className="magent-section space-y-6"
               >
-                <h2 className="text-lg font-medium">{SECTIONS.report}</h2>
+                <h2 className="text-base font-display tracking-[0.18em] text-foreground/80">
+                  {SECTIONS.report}
+                </h2>
                 {/* Report Settings Fields */}
                 <FormField
                   control={form.control}
                   name="reportStorageBaseUrl"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Report Storage Base URL</FormLabel>
+                      <FormLabel>报告存储 Base URL</FormLabel>
                       <FormControl>
                         <Input
                           disabled={isRemoteAutoUpdatedPreset}
@@ -549,9 +557,11 @@ export default function Settings() {
                 ref={(el) => {
                   sectionRefs.current.general = el;
                 }}
-                className="space-y-6 ml-1 mr-4"
+                className="magent-section space-y-6"
               >
-                <h2 className="text-lg font-medium">{SECTIONS.general}</h2>
+                <h2 className="text-base font-display tracking-[0.18em] text-foreground/80">
+                  {SECTIONS.general}
+                </h2>
                 <Button
                   variant="outline"
                   type="button"
@@ -561,16 +571,16 @@ export default function Settings() {
                   <RefreshCcw
                     className={`h-4 w-4 mr-2 ${updateLoading ? 'animate-spin' : ''}`}
                   />
-                  {updateLoading ? 'Checking...' : 'Check Updates'}
+                  {updateLoading ? '检查中...' : '检查更新'}
                 </Button>
                 {updateDetail?.version && (
                   <div className="text-sm text-gray-500">
-                    {`${updateDetail.currentVersion} -> ${updateDetail.version}(latest)`}
+                    {`${updateDetail.currentVersion} -> ${updateDetail.version}（最新）`}
                   </div>
                 )}
                 {updateDetail?.link && (
                   <div className="text-sm text-gray-500">
-                    Release Notes:{' '}
+                    发布说明：{' '}
                     <a
                       href={updateDetail.link}
                       target="_blank"
@@ -583,12 +593,13 @@ export default function Settings() {
                 )}
                 <div className="h-50" />
               </div>
-            </form>
-          </Form>
-        </ScrollArea>
+              </form>
+            </Form>
+          </ScrollArea>
+        </div>
       </div>
 
-      <div className="border-t p-4 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <div className="border-t border-border/60 p-4 bg-card/80 backdrop-blur supports-[backdrop-filter]:bg-card/60 shadow-[0_-6px_24px_rgba(20,43,78,0.08)]">
         <div className="flex justify-between items-center">
           <Button
             variant="outline"
@@ -597,14 +608,14 @@ export default function Settings() {
             onClick={handleClearSettings}
           >
             <Trash className="h-4 w-4" />
-            Clear
+            清空
           </Button>
           <div className="flex gap-4">
             <Button variant="outline" type="button" onClick={onCancel}>
-              Cancel
+              取消
             </Button>
             <Button type="submit" onClick={form.handleSubmit(onSubmit)}>
-              Save
+              保存
             </Button>
           </div>
         </div>

@@ -5,10 +5,7 @@
 import { resolve } from 'node:path';
 
 import react from '@vitejs/plugin-react';
-import {
-  defineConfig,
-  externalizeDepsPlugin,
-} from 'electron-vite';
+import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 import pkg from './package.json';
@@ -50,7 +47,9 @@ export default defineConfig({
         entry: './src/preload/index.ts',
       },
     },
-    plugins: [tsconfigPaths({ projects: [resolve(__dirname, 'tsconfig.node.json')] })],
+    plugins: [
+      tsconfigPaths({ projects: [resolve(__dirname, 'tsconfig.node.json')] }),
+    ],
   },
   renderer: {
     root: resolve(__dirname, '../frontend'),
@@ -75,7 +74,11 @@ export default defineConfig({
         },
       },
     },
-    plugins: [react(), tsconfigPaths({ projects: [resolve(__dirname, 'tsconfig.web.json')] }), tailwindcss()],
+    plugins: [
+      react(),
+      tsconfigPaths({ projects: [resolve(__dirname, 'tsconfig.web.json')] }),
+      tailwindcss(),
+    ],
     define: {
       APP_VERSION: JSON.stringify(pkg.version),
     },

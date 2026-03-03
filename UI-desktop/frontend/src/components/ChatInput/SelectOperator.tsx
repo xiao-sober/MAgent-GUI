@@ -76,8 +76,8 @@ export const SelectOperator = () => {
         ...settings,
         operator: Operator.LocalComputer,
       });
-      toast.info(`Automatically switched to ${COMPUTER_OPERATOR} mode`, {
-        description: 'Browser mode is not available',
+      toast.info(`已自动切换到${COMPUTER_OPERATOR}模式`, {
+        description: '浏览器模式不可用',
       });
     }
   }, [browserAvailable, settings, updateSetting]);
@@ -98,17 +98,17 @@ export const SelectOperator = () => {
       setIsRetrying(true);
       const available = await api.checkBrowserAvailability();
       if (available) {
-        toast.success('Browser detected successfully!', {
-          description: 'You can now use Browser mode.',
+        toast.success('已检测到浏览器！', {
+          description: '现在可以使用浏览器模式。',
         });
         setTooltipOpen(false);
       } else {
-        toast.error('No browser detected', {
-          description: 'Please install Chrome and try again.',
+        toast.error('未检测到浏览器', {
+          description: '请安装 Chrome 后重试。',
         });
       }
     } catch (error) {
-      toast.error('Failed to check browser availability');
+      toast.error('检查浏览器可用性失败');
     } finally {
       setIsRetrying(false);
     }
@@ -173,11 +173,11 @@ export const SelectOperator = () => {
                     <TooltipContent
                       side="right"
                       align="center"
-                      className="p-3 bg-white border border-gray-200 shadow-md w-64 z-50"
+                      className="w-64 p-3"
                     >
                       <div className="flex flex-col gap-3">
-                        <p className="text-sm text-gray-700 font-medium text-center">
-                          Chrome browser not detected.
+                        <p className="text-sm text-foreground font-medium text-center">
+                          未检测到 Chrome 浏览器。
                         </p>
                         <Button
                           size="sm"
@@ -194,7 +194,7 @@ export const SelectOperator = () => {
                           ) : (
                             <RefreshCw className="h-4 w-4" />
                           )}
-                          {isRetrying ? 'Checking...' : 'Retry Detection'}
+                          {isRetrying ? '检测中...' : '重新检测'}
                         </Button>
                       </div>
                     </TooltipContent>

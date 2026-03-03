@@ -6,6 +6,7 @@ import {
 } from '../store/types';
 import {
   getSystemPrompt,
+  getSystemPromptQwenVL,
   getSystemPromptDoubao_15_15B,
   getSystemPromptDoubao_15_20B,
   getSystemPromptV1_5,
@@ -32,6 +33,8 @@ export const getModelVersion = (
       return UITarsModelVersion.DOUBAO_1_5_15B;
     case VLMProviderV2.doubao_1_5_vl:
       return UITarsModelVersion.DOUBAO_1_5_20B;
+    case VLMProviderV2.qwen_vl:
+      return UITarsModelVersion.V1_0;
     default:
       return UITarsModelVersion.V1_0;
   }
@@ -41,7 +44,12 @@ export const getSpByModelVersion = (
   modelVersion: UITarsModelVersion,
   language: 'zh' | 'en',
   operatorType: 'browser' | 'computer',
+  provider?: VLMProviderV2,
 ) => {
+  if (provider === VLMProviderV2.qwen_vl) {
+    return getSystemPromptQwenVL(language);
+  }
+
   switch (modelVersion) {
     case UITarsModelVersion.DOUBAO_1_5_20B:
       return getSystemPromptDoubao_15_20B(language, operatorType);

@@ -37,7 +37,7 @@ import { api } from '@renderer/api';
 
 const formSchema = z.object({
   vlmProvider: z.nativeEnum(VLMProviderV2, {
-    message: 'Please select a VLM Provider to enhance resolution',
+    message: '请选择 VLM Provider 以提升分辨率',
   }),
   vlmBaseUrl: z.string().url(),
   vlmApiKey: z.string().min(1),
@@ -184,9 +184,8 @@ export function VLMSettings({
       await updatePresetFromRemote();
       // toast.success('Preset updated successfully');
     } catch (error) {
-      toast.error('Failed to update preset', {
-        description:
-          error instanceof Error ? error.message : 'Unknown error occurred',
+      toast.error('更新预设失败', {
+        description: error instanceof Error ? error.message : '发生未知错误',
       });
     }
   };
@@ -196,7 +195,7 @@ export function VLMSettings({
     e.stopPropagation();
 
     await window.electron.setting.resetPreset();
-    toast.success('Reset to manual mode successfully', {
+    toast.success('已成功切换为手动模式', {
       duration: 1500,
     });
   };
@@ -216,9 +215,7 @@ export function VLMSettings({
           !modelConfig.apiKey ||
           !modelConfig.modelName
         ) {
-          toast.error(
-            'Please fill in all required fields before enabling Response API',
-          );
+          toast.error('启用 Response API 前请先填写所有必填项');
           setIsCheckingResponseApi(false);
           return;
         }
@@ -244,7 +241,7 @@ export function VLMSettings({
     console.log('onSubmit', values);
 
     updateSetting({ ...settings, ...values });
-    toast.success('Settings saved successfully');
+    toast.success('设置已保存');
   };
 
   useImperativeHandle(ref, () => ({
@@ -274,7 +271,7 @@ export function VLMSettings({
         <form className={cn('space-y-8 px-[1px]', className)}>
           {!isRemoteAutoUpdatedPreset && (
             <Button type="button" variant="outline" onClick={handlePresetModal}>
-              Import Preset Config
+              导入预设配置
             </Button>
           )}
           {isRemoteAutoUpdatedPreset && (
@@ -299,8 +296,8 @@ export function VLMSettings({
                     onValueChange={field.onChange}
                     value={field.value}
                   >
-                    <SelectTrigger className="w-full bg-white">
-                      <SelectValue placeholder="Select VLM provider" />
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="选择 VLM Provider" />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.values(VLMProviderV2).map((provider) => (
@@ -324,8 +321,7 @@ export function VLMSettings({
                 <FormLabel>VLM Base URL</FormLabel>
                 <FormControl>
                   <Input
-                    className="bg-white"
-                    placeholder="Enter VLM Base URL"
+                    placeholder="请输入 VLM Base URL"
                     {...field}
                     disabled={isRemoteAutoUpdatedPreset}
                   />
@@ -345,8 +341,7 @@ export function VLMSettings({
                   <div className="relative">
                     <Input
                       type={showPassword ? 'text' : 'password'}
-                      className="bg-white"
-                      placeholder="Enter VLM API_Key"
+                      placeholder="请输入 VLM API Key"
                       {...field}
                       disabled={isRemoteAutoUpdatedPreset}
                     />
@@ -359,9 +354,9 @@ export function VLMSettings({
                       disabled={isRemoteAutoUpdatedPreset}
                     >
                       {showPassword ? (
-                        <Eye className="h-4 w-4 text-gray-500" />
+                        <Eye className="h-4 w-4 text-muted-foreground" />
                       ) : (
-                        <EyeOff className="h-4 w-4 text-gray-500" />
+                        <EyeOff className="h-4 w-4 text-muted-foreground" />
                       )}
                     </Button>
                   </div>
@@ -375,11 +370,10 @@ export function VLMSettings({
             name="vlmModelName"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>VLM Model Name</FormLabel>
+                <FormLabel>VLM 模型名称</FormLabel>
                 <FormControl>
                   <Input
-                    className="bg-white"
-                    placeholder="Enter VLM Model Name"
+                    placeholder="请输入模型名称"
                     {...field}
                     disabled={isRemoteAutoUpdatedPreset}
                   />
@@ -404,7 +398,7 @@ export function VLMSettings({
             name="useResponsesApi"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Use Responses API</FormLabel>
+                <FormLabel>使用 Responses API</FormLabel>
                 <FormControl>
                   <div className="flex items-center gap-3">
                     <Switch
@@ -415,13 +409,13 @@ export function VLMSettings({
                     />
                     {responseApiSupported === false && (
                       <p className="text-sm text-red-500">
-                        Response API is not supported by this model
+                        当前模型不支持 Response API
                       </p>
                     )}
                     {isCheckingResponseApi && (
                       <p className="text-sm text-muted-foreground flex items-center">
                         <Loader2 className="mr-2 h-3 w-3 animate-spin" />
-                        Checking Response API support...
+                        正在检查 Response API 支持情况...
                       </p>
                     )}
                   </div>
@@ -492,9 +486,7 @@ export function ModelAvailabilityCheck({
     e.stopPropagation();
 
     if (!isConfigValid) {
-      toast.error(
-        'Please fill in all required fields before checking model availability',
-      );
+      toast.error('检查模型可用性前请先填写所有必填项');
       return;
     }
 
@@ -509,10 +501,10 @@ export function ModelAvailabilityCheck({
       onResponseApiSupportChange?.(responseApiSupported);
 
       if (isAvailable) {
-        const successMessage = `Model "${modelName}" is available and working correctly${
+        const successMessage = `模型“${modelName}”可用且工作正常${
           responseApiSupported
-            ? '. Response API is supported.'
-            : '. But Response API is not supported.'
+            ? '，支持 Response API。'
+            : '，但不支持 Response API。'
         }`;
         setCheckState({
           status: 'success',
@@ -523,7 +515,7 @@ export function ModelAvailabilityCheck({
           responseApiSupported,
         });
       } else {
-        const errorMessage = `Model "${modelName}" is not responding correctly`;
+        const errorMessage = `模型“${modelName}”响应异常`;
         setCheckState({
           status: 'error',
           message: errorMessage,
@@ -533,8 +525,8 @@ export function ModelAvailabilityCheck({
       }
     } catch (error) {
       const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error occurred';
-      const fullErrorMessage = `Failed to connect to model: ${errorMessage}`;
+        error instanceof Error ? error.message : '发生未知错误';
+      const fullErrorMessage = `连接模型失败：${errorMessage}`;
 
       setCheckState({
         status: 'error',
@@ -564,10 +556,10 @@ export function ModelAvailabilityCheck({
         {checkState.status === 'checking' ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Checking Model...
+            正在检查模型...
           </>
         ) : (
-          'Check Model Availability'
+          '检查模型可用性'
         )}
       </Button>
 

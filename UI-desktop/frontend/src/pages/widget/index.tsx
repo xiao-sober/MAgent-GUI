@@ -52,11 +52,11 @@ const getOperatorIcon = (type: string) => {
 const getOperatorLabel = (type: string) => {
   switch (type) {
     case 'nutjs':
-      return 'Computer';
+      return '电脑';
     case 'browser':
-      return 'Browser';
+      return '浏览器';
     default:
-      return 'Computer';
+      return '电脑';
   }
 };
 
@@ -104,7 +104,7 @@ const Widget = () => {
           .join(' ');
 
         return {
-          action: 'Action',
+          action: '动作',
           type: item.action_type,
           cost: lastMessage.timing?.cost,
           input: input || undefined,
@@ -145,14 +145,14 @@ const Widget = () => {
 
   return (
     <div
-      className="w-100 h-100 overflow-hidden p-4 bg-white/90 dark:bg-gray-800/90 rounded-[10px] border-gray-300"
+      className="w-100 h-100 overflow-hidden p-5 bg-card/90 rounded-2xl border border-border/60 magent-glass"
       style={{ borderWidth: isWin ? '1px' : '0' }}
     >
-      <div className="flex draggable-area">
+      <div className="flex items-center draggable-area pb-2 border-b border-border/40">
         {/* Logo */}
         <img src={logo} alt="logo" className="-ml-2 h-6 mr-auto" />
         {/* Mode Badge */}
-        <div className="flex justify-center items-center text-xs border px-2 rounded-full text-gray-500">
+        <div className="flex justify-center items-center text-xs border border-border/60 px-2.5 py-0.5 rounded-full text-muted-foreground bg-background/70 backdrop-blur">
           {getOperatorIcon(currentOperator)}
           {getOperatorLabel(currentOperator)}
         </div>
@@ -175,16 +175,16 @@ const Widget = () => {
                         <span className="text-xs text-gray-500 ml-2">{`(${ms(action.cost)})`}</span>
                       )} */}
                     </div>
-                    <div className="flex items-center text-gray-500 text-sm">
+                    <div className="flex items-center text-muted-foreground text-sm">
                       {!!ActionIcon && (
                         <ActionIcon
                           className="w-4 h-4 mr-1.5"
                           strokeWidth={2}
                         />
                       )}
-                      <span className="text-gray-600">{action.type}</span>
+                      <span className="text-foreground/80">{action.type}</span>
                       {action.input && (
-                        <span className="text-gray-600 break-all truncate">
+                        <span className="text-foreground/80 break-all truncate">
                           {action.input}
                         </span>
                       )}
@@ -194,8 +194,8 @@ const Widget = () => {
                 {/* Reflection */}
                 {!!action.reflection && (
                   <>
-                    <div className="text-lg font-medium mt-2">Reflection</div>
-                    <div className="text-gray-500 text-sm break-all">
+                    <div className="text-lg font-medium mt-2">反思</div>
+                    <div className="text-muted-foreground text-sm break-all">
                       {action.reflection}
                     </div>
                   </>
@@ -203,8 +203,8 @@ const Widget = () => {
                 {/* Thought */}
                 {!!action.thought && (
                   <>
-                    <div className="text-lg font-medium mt-2">Thought</div>
-                    <div className="text-gray-500 text-sm break-all mb-4">
+                    <div className="text-lg font-medium mt-2">思考</div>
+                    <div className="text-muted-foreground text-sm break-all mb-4">
                       {action.thought}
                     </div>
                   </>
@@ -212,8 +212,8 @@ const Widget = () => {
                 {/* Human Query */}
                 {!!action.query && (
                   <>
-                    <div className="text-lg font-medium">Human Query</div>
-                    <div className="text-gray-500 text-sm break-all">
+                    <div className="text-lg font-medium">用户请求</div>
+                    <div className="text-muted-foreground text-sm break-all">
                       {action.query}
                     </div>
                   </>
@@ -228,7 +228,7 @@ const Widget = () => {
           variant="outline"
           size="icon"
           onClick={handlePlayPauseClick}
-          className="h-8 w-8 border-gray-400 hover:border-gray-500 bg-white/50 hover:bg-white/60"
+          className="h-8 w-8 border-border bg-card/40 hover:bg-card/60"
         >
           {isLoading ? (
             <Loader className="h-4 w-4 loader-icon" />
@@ -242,7 +242,7 @@ const Widget = () => {
           variant="outline"
           size="icon"
           onClick={handleStop}
-          className="h-8 w-8 text-red-400 border-red-400 bg-white/50 hover:bg-red-50/80 hover:text-red-500"
+          className="h-8 w-8 text-red-400 border-red-400 bg-card/40 hover:bg-red-50/80 hover:text-red-500"
         >
           <Square className="h-4 w-4 text-red-500" />
         </Button>

@@ -11,15 +11,15 @@ import { logger } from '@main/logger';
 import {
   LocalStore,
   SearchEngineForSettings,
-  VLMProviderV2,
   Operator,
+  normalizeVLMProviderV2,
 } from './types';
 import { validatePreset } from './validate';
 import { BrowserWindow } from 'electron';
 
 export const DEFAULT_SETTING: LocalStore = {
-  language: 'en',
-  vlmProvider: (env.vlmProvider as VLMProviderV2) || '',
+  language: 'zh',
+  vlmProvider: normalizeVLMProviderV2(env.vlmProvider),
   vlmBaseUrl: env.vlmBaseUrl || '',
   vlmApiKey: env.vlmApiKey || '',
   vlmModelName: env.vlmModelName || '',
@@ -41,6 +41,18 @@ export class SettingStore {
         name: 'magent.setting',
         defaults: DEFAULT_SETTING,
       });
+
+      const existingProvider = SettingStore.instance.get(
+        'vlmProvider',
+      ) as unknown;
+      if (typeof existingProvider === 'string') {
+        const normalizedProvider = normalizeVLMProviderV2(existingProvider);
+        if (normalizedProvider && normalizedProvider !== existingProvider) {
+          SettingStore.instance.set('vlmProvider', normalizedProvider);
+        } else if (!normalizedProvider) {
+          SettingStore.instance.delete('vlmProvider');
+        }
+      }
 
       SettingStore.instance.onDidAnyChange((newValue, oldValue) => {
         logger.log(

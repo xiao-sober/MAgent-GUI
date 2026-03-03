@@ -4,7 +4,27 @@
  */
 import { z } from 'zod';
 
-import { SearchEngineForSettings, VLMProviderV2, Operator } from './types';
+import {
+  SearchEngineForSettings,
+  VLMProviderV2,
+  Operator,
+  VLMProviderV2LegacyValueList,
+  normalizeVLMProviderV2,
+} from './types';
+
+const VLMProviderV2CompatSchema = z
+  .union([z.nativeEnum(VLMProviderV2), z.enum(VLMProviderV2LegacyValueList)])
+  .transform((value, ctx) => {
+    const normalized = normalizeVLMProviderV2(value);
+    if (!normalized) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Invalid VLM Provider',
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  });
 
 const PresetSourceSchema = z.object({
   type: z.enum(['local', 'remote']),
@@ -15,7 +35,7 @@ const PresetSourceSchema = z.object({
 
 export const PresetSchema = z.object({
   // Local VLM Settings
-  vlmProvider: z.nativeEnum(VLMProviderV2).optional(),
+  vlmProvider: VLMProviderV2CompatSchema.optional(),
   vlmBaseUrl: z.string().url(),
   vlmApiKey: z.string().min(1),
   vlmModelName: z.string().min(1),

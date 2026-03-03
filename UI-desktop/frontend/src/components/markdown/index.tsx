@@ -34,16 +34,16 @@ export const Markdown = memo(({ children }: { children: string }) => {
         ),
         em: ({ children }) => <em className="italic">{children}</em>,
         blockquote: ({ children }) => (
-          <blockquote className="border-l-4 border-blue-300 pl-4 py-2 mb-3 bg-blue-50 italic text-gray-700">
+          <blockquote className="border-l-4 border-primary/30 pl-4 py-2 mb-3 bg-accent italic text-muted-foreground">
             {children}
           </blockquote>
         ),
-        hr: () => <hr className="border-0 border-t border-gray-300 my-6" />,
+        hr: () => <hr className="border-0 border-t border-border my-6" />,
         a: ({ children, href, title }) => (
           <a
             href={href}
             title={title}
-            className="text-blue-600 hover:text-blue-800 underline transition-colors"
+            className="text-primary hover:text-primary/80 underline transition-colors"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -54,7 +54,7 @@ export const Markdown = memo(({ children }: { children: string }) => {
         code: ({ children, className }) => {
           if (!className) {
             return (
-              <code className="bg-gray-100 text-red-600 px-1.5 py-0.5 rounded font-mono">
+              <code className="bg-muted text-primary px-1.5 py-0.5 rounded font-mono">
                 {children}
               </code>
             );
@@ -62,8 +62,10 @@ export const Markdown = memo(({ children }: { children: string }) => {
           return <code className={className}>{children}</code>;
         },
         pre: ({ children }) => (
-          <pre className="bg-gray-50 border border-gray-200 rounded-md p-3 mb-3 overflow-x-auto whitespace-pre-wrap">
-            <code className="text-sm font-mono text-gray-800">{children}</code>
+          <pre className="bg-muted border border-border rounded-md p-3 mb-3 overflow-x-auto whitespace-pre-wrap">
+            <code className="text-sm font-mono text-foreground">
+              {children}
+            </code>
           </pre>
         ),
       }}

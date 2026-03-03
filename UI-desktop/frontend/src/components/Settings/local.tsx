@@ -51,15 +51,14 @@ export const LocalSettingsDialog = ({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[480]">
         <DialogHeader>
-          <DialogTitle>VLM Settings</DialogTitle>
+          <DialogTitle>VLM 设置</DialogTitle>
           <DialogDescription>
-            Enter VLM settings to enable the model to control the local computer
-            or browser.
+            请先填写 VLM 设置，以便模型能够控制本地电脑或浏览器。
           </DialogDescription>
         </DialogHeader>
         <VLMSettings ref={vlmSettingsRef} />
         <Button className="mt-8 mx-8" onClick={handleGetStart}>
-          Get Start
+          开始
         </Button>
       </DialogContent>
     </Dialog>

@@ -45,12 +45,11 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
       });
 
       await importPresetFromText(yamlText);
-      toast.success('Preset imported successfully');
+      toast.success('预设导入成功');
       onClose();
     } catch (error) {
-      toast.error('Failed to import preset', {
-        description:
-          error instanceof Error ? error.message : 'Unknown error occurred',
+      toast.error('预设导入失败', {
+        description: error instanceof Error ? error.message : '发生未知错误',
       });
     }
   };
@@ -58,12 +57,11 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
   const handleRemoteImport = async () => {
     try {
       await importPresetFromUrl(remoteUrl, autoUpdate);
-      toast.success('Preset imported successfully');
+      toast.success('预设导入成功');
       onClose();
     } catch (error) {
-      toast.error('Failed to import preset', {
-        description:
-          error instanceof Error ? error.message : 'Unknown error occurred',
+      toast.error('预设导入失败', {
+        description: error instanceof Error ? error.message : '发生未知错误',
       });
     }
   };
@@ -72,23 +70,19 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>Import Preset</DialogTitle>
-          <DialogDescription>
-            Import the preset model configuration file.
-          </DialogDescription>
+          <DialogTitle>导入预设</DialogTitle>
+          <DialogDescription>导入模型预设配置文件。</DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="local" className="w-full mb-6">
           <TabsList className="grid w-full grid-cols-2 mb-2">
-            <TabsTrigger value="local">Local File</TabsTrigger>
-            <TabsTrigger value="remote">Remote URL</TabsTrigger>
+            <TabsTrigger value="local">本地文件</TabsTrigger>
+            <TabsTrigger value="remote">远程 URL</TabsTrigger>
           </TabsList>
 
           <TabsContent value="local" className="space-y-4">
             <div className="flex flex-col items-center gap-4">
-              <DialogDescription>
-                Select a YAML file to import settings preset
-              </DialogDescription>
+              <DialogDescription>选择 YAML 文件导入预设设置</DialogDescription>
               <input
                 type="file"
                 accept=".yaml,.yml"
@@ -100,7 +94,7 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
               >
-                Choose File
+                选择文件
               </Button>
             </div>
           </TabsContent>
@@ -108,7 +102,7 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
           <TabsContent value="remote" className="space-y-4">
             <div className="grid gap-4">
               <div className="space-y-2">
-                <Label htmlFor="preset-url">Preset URL</Label>
+                <Label htmlFor="preset-url">预设 URL</Label>
                 <Input
                   id="preset-url"
                   value={remoteUrl}
@@ -117,7 +111,7 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
                 />
               </div>
               <div className="flex items-center space-x-2">
-                <Label htmlFor="auto-update">Auto update on startup</Label>
+                <Label htmlFor="auto-update">启动时自动更新</Label>
                 <Switch
                   id="auto-update"
                   checked={autoUpdate}
@@ -130,10 +124,10 @@ export function PresetImport({ isOpen, onClose }: PresetImportProps) {
 
         <DialogFooter className="flex flex-row items-center justify-end gap-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            取消
           </Button>
           <Button onClick={handleRemoteImport} disabled={!remoteUrl}>
-            Import
+            导入
           </Button>
         </DialogFooter>
       </DialogContent>

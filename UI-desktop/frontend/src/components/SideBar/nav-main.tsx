@@ -36,7 +36,7 @@ export function NavMain({
 }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>平台</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => (
           <Collapsible

@@ -1,0 +1,21 @@
+{
+  "extends": "../backend/tsconfig.web.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@renderer/*": ["src/*"],
+      "@main/*": ["../backend/src/main/*"],
+      "@resources/*": ["../backend/resources/*"],
+      "@/main/*": ["../backend/src/main/*"],
+      "@/renderer/src/*": ["src/*"]
+    }
+  },
+  "include": [
+    "src/typings/*.d.ts",
+    "src/**/*",
+    "../backend/src/main/store/types.ts",
+    "../backend/src/main/shared/**/*.ts",
+    "../backend/src/main/ipcRoutes/index.ts",
+    "../backend/src/preload/*.d.ts"
+  ]
+}

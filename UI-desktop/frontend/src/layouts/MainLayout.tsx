@@ -6,10 +6,10 @@ export function MainLayout() {
   return (
     <SidebarProvider
       style={{ '--sidebar-width-icon': '72px' }}
-      className="flex h-screen w-full bg-white"
+      className="flex h-screen w-full bg-transparent"
     >
       <AppSidebar />
-      <SidebarInset className="flex-1">
+      <SidebarInset className="flex-1 bg-transparent">
         <Outlet />
       </SidebarInset>
     </SidebarProvider>

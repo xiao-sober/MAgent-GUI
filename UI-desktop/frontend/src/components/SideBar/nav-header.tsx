@@ -25,8 +25,12 @@ export function MAgentHeader({ showTrigger }: HeaderProps) {
           <img src={logoVector} alt="" />
         </div>
         <div className="grid flex-1 text-left text-sm leading-tight">
-          <span className="truncate font-semibold">MAGENT</span>
-          <span className="truncate text-xs pb-[1px]">Playground</span>
+          <span className="truncate font-semibold font-display tracking-[0.2em]">
+            MAGENT
+          </span>
+          <span className="truncate text-xs pb-[1px] text-muted-foreground">
+            演练场
+          </span>
         </div>
       </SidebarMenuButton>
       {showTrigger && (

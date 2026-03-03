@@ -45,7 +45,7 @@ export const ScreenshotMessage = ({ onClick }: ScreenshotMessageProps) => {
       onClick={onClick}
     >
       <Camera className="w-4 h-4" />
-      <span>Screenshot</span>
+      <span>截图</span>
     </Button>
   );
 };
@@ -68,7 +68,7 @@ const getError = (text: string) => {
     }
   } catch (e) {
     error = {
-      message: 'Error:',
+      message: '错误：',
       stack: text,
     };
   }

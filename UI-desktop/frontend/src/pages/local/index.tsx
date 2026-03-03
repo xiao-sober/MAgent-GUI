@@ -37,6 +37,7 @@ import {
   LocalSettingsDialog,
 } from '../../components/Settings/local';
 import { sleep } from '@ui-tars/shared/utils';
+import { Operator } from '@main/store/types';
 
 const getFinishedContent = (predictionParsed?: PredictionParsed[]) =>
   predictionParsed?.find(
@@ -138,7 +139,7 @@ const LocalOperator = () => {
     status === StatusEnum.PAUSE;
 
   const onNewChat = useCallback(async () => {
-    const session = await createSession('New Session', {
+    const session = await createSession('新会话', {
       operator: state.operator,
     });
 
@@ -261,7 +262,7 @@ const LocalOperator = () => {
             );
           })}
 
-          {thinking && <LoadingText text={'Thinking...'} />}
+          {thinking && <LoadingText text={'思考中...'} />}
           {errorMsg && <ErrorMessage text={errorMsg} />}
         </div>
       </ScrollArea>
@@ -271,19 +272,21 @@ const LocalOperator = () => {
   return (
     <div className="flex flex-col w-full h-full">
       <NavHeader
-        title={state.operator}
+        title={
+          state.operator === Operator.LocalBrowser ? '浏览器操控' : '电脑操控'
+        }
         onBack={handleBack}
       ></NavHeader>
-      <div className="px-5 pb-5 flex flex-1 gap-5">
-        <Card className="flex-1 basis-2/5 px-0 py-4 gap-4 h-[calc(100vh-76px)]">
-          <div className="flex items-center justify-between w-full px-4">
+      <div className="px-6 pb-6 pt-4 flex flex-1 gap-6">
+        <Card className="flex-1 basis-2/5 px-0 py-4 gap-4 h-[calc(100vh-76px)] overflow-hidden rounded-2xl">
+          <div className="flex items-center justify-between w-full px-4 pb-3 border-b border-border/50">
             <SidebarTrigger
               variant="secondary"
               className="size-8"
             ></SidebarTrigger>
             <Button variant="outline" size="sm" onClick={handleNewChat}>
               <MessageCirclePlus />
-              New Chat
+              新对话
             </Button>
           </div>
           {renderChatList()}
@@ -294,10 +297,10 @@ const LocalOperator = () => {
             checkBeforeRun={checkVLM}
           />
         </Card>
-        <Card className="flex-1 basis-3/5 p-3 h-[calc(100vh-76px)]">
+        <Card className="flex-1 basis-3/5 p-4 h-[calc(100vh-76px)] overflow-hidden rounded-2xl">
           <Tabs defaultValue="screenshot" className="flex-1">
             <TabsList>
-              <TabsTrigger value="screenshot">ScreenShot</TabsTrigger>
+              <TabsTrigger value="screenshot">屏幕截图</TabsTrigger>
             </TabsList>
             <TabsContent value="screenshot">
               <ImageGallery

@@ -26,20 +26,18 @@ export const TerminateDialog = memo(
       <AlertDialog open={open} onOpenChange={onOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Terminate the current run?
-            </AlertDialogTitle>
+            <AlertDialogTitle>终止当前运行？</AlertDialogTitle>
             <AlertDialogDescription>
-              After termination, the agent will stop and the task will be paused.
+              终止后，智能体将停止运行，任务将进入暂停状态。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 hover:bg-red-600"
               onClick={onConfirm}
             >
-              Terminate
+              终止
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

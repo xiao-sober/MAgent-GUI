@@ -38,25 +38,25 @@ export const ClearHistory = () => {
           variant="ghost"
           size="icon"
           className="mr-1 text-red-400 hover:bg-red-50 hover:text-red-500"
-          aria-label="Clear Messages"
+          aria-label="清空消息"
         >
           <Trash2 className="h-4 w-4" />
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Clear Chat History</AlertDialogTitle>
+          <AlertDialogTitle>清空聊天记录</AlertDialogTitle>
           <AlertDialogDescription>
-            This will clear all chat messages. This action cannot be undone.
+            将清空当前会话的所有聊天消息，此操作无法撤销。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>取消</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleClearMessages}
             className=" bg-red-500 hover:bg-red-600"
           >
-            Clear
+            清空
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

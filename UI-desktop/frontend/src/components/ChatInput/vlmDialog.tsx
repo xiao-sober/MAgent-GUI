@@ -24,18 +24,17 @@ export function VLMDialog({ open, onOpenChange }: VLMDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>VLM Configuration Required</DialogTitle>
+          <DialogTitle>需要配置 VLM</DialogTitle>
           <DialogDescription className="text-foreground">
-            Missing VLM configuration. Operator requires these settings to run.
-            Would you like to configure VLM parameters?
+            缺少 VLM 配置。该功能需要这些设置才能运行，是否现在配置 VLM 参数？
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline">取消</Button>
           </DialogClose>
           <Button type="button" onClick={handleConfigureClick}>
-            Confirm
+            确认
           </Button>
         </DialogFooter>
       </DialogContent>

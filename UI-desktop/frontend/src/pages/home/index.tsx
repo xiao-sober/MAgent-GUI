@@ -38,7 +38,7 @@ const Home = () => {
 
   /** local click logic start */
   const toLocal = async (operator: Operator) => {
-    const session = await createSession('New Session', {
+    const session = await createSession('新会话', {
       operator: operator,
     });
 
@@ -77,54 +77,54 @@ const Home = () => {
   return (
     <div className="w-full h-full flex flex-col">
       <DragArea></DragArea>
-      <div className="w-full h-full flex flex-col items-center justify-center">
-        <h1 className="text-2xl font-semibold mt-1 mb-8">Welcome to MAGENT</h1>
-        <div className="flex gap-6">
-          <Card className="w-[400px] py-5">
+      <div className="w-full h-full flex flex-col items-center justify-center px-10 py-8">
+        <h1 className="text-[28px] font-semibold magent-title mt-1 mb-10">
+          欢迎使用 MAGENT
+        </h1>
+        <div className="grid w-full max-w-6xl grid-cols-1 lg:grid-cols-2 gap-10">
+          <Card className="w-full py-7">
             <CardHeader className="px-5">
-              <CardTitle>Computer Operator</CardTitle>
+              <CardTitle>电脑操控</CardTitle>
               <CardDescription>
-                Use a multimodal model to automate and complete tasks directly
-                on your computer with AI assistance.
+                使用多模态模型，在 AI 的协助下直接在你的电脑上自动化并完成任务。
               </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
               <img
                 src={computerUseImg}
                 alt=""
-                className="w-full h-full aspect-video object-fill rounded-lg"
+                className="w-full h-full aspect-video object-cover rounded-xl border border-border/60 shadow-[0_18px_40px_rgba(20,43,78,0.12)]"
               />
             </CardContent>
-            <CardFooter className="gap-3 px-5 flex justify-between">
+            <CardFooter className="gap-3 px-5 flex justify-between border-t border-border/40 pt-5">
               <Button
                 onClick={() => handleLocalPress(Operator.LocalComputer)}
                 className="w-full"
               >
-                Use Local Computer
+                使用本地电脑
               </Button>
             </CardFooter>
           </Card>
-          <Card className="w-[400px] py-5">
+          <Card className="w-full py-7">
             <CardHeader className="px-5">
-              <CardTitle>Browser Operator</CardTitle>
+              <CardTitle>浏览器操控</CardTitle>
               <CardDescription>
-                Let the multimodal model help you automate browser tasks, from
-                navigating pages to filling out forms.
+                让多模态模型帮助你自动化浏览器任务，从页面导航到表单填写。
               </CardDescription>
             </CardHeader>
             <CardContent className="px-5">
               <img
                 src={browserUseImg}
                 alt=""
-                className="w-full h-full aspect-video object-fill rounded-lg"
+                className="w-full h-full aspect-video object-cover rounded-xl border border-border/60 shadow-[0_18px_40px_rgba(20,43,78,0.12)]"
               />
             </CardContent>
-            <CardFooter className="gap-3 px-5 flex justify-between">
+            <CardFooter className="gap-3 px-5 flex justify-between border-t border-border/40 pt-5">
               <Button
                 onClick={() => handleLocalPress(Operator.LocalBrowser)}
                 className="w-full"
               >
-                Use Local Browser
+                使用本地浏览器
               </Button>
             </CardFooter>
           </Card>

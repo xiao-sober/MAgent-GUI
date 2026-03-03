@@ -31,11 +31,11 @@ function ThoughtStepCard({ step, onClick, hasSomImage }: ThoughtStepCardProps) {
         >
           <ActionIcon className="h-4 w-4" />
           {step.action_type === 'call_user' ? (
-            'Waiting for user to take control'
+            '等待用户接管'
           ) : (
             <>
-              Action:
-              <span className="text-gray-600 max-w-50 truncate">
+              动作：
+              <span className="text-muted-foreground max-w-50 truncate">
                 {step.action_type}
                 {step.action_inputs?.start_box &&
                   ` (start_box: ${step.action_inputs.start_box})`}
@@ -69,13 +69,13 @@ export default function ThoughtChain({
   return (
     <div>
       {reflectionStep && (
-        <div className="my-3 text-gray-600">
+        <div className="my-3 text-muted-foreground">
           <Markdown>{reflectionStep.reflection || ''}</Markdown>
         </div>
       )}
 
       {thoughtStep?.thought && (
-        <div className="my-3 text-gray-600">
+        <div className="my-3 text-muted-foreground">
           <Markdown>{thoughtStep.thought || ''}</Markdown>
         </div>
       )}

@@ -24,6 +24,32 @@ ${NutJSElectronOperator.MANUAL.ACTION_SPACES.join('\n')}
 ## User Instruction
 `;
 
+export const getSystemPromptQwenVL = (
+  language: 'zh' | 'en',
+) => `You are a GUI agent. You are given a task and your action history, with screenshots. You need to perform the next action to complete the task.
+
+## Output Format
+\`\`\`
+Thought: ...
+Action: ...
+\`\`\`
+
+## Action Space
+${NutJSElectronOperator.MANUAL.ACTION_SPACES.join('\n')}
+
+## Critical Rules
+- The output MUST be plain text (no Markdown/code fences).
+- The \`Action:\` line MUST be exactly one action from the Action Space above.
+- For coordinate-based actions, use integer pixel coordinates from the screenshot.
+- If the task is impossible or you need user help, use \`call_user()\`.
+
+## Note
+- Use ${language === 'zh' ? 'Chinese' : 'English'} in \`Thought\` part.
+- Write a small plan and finally summarize your next action (with its target element) in one sentence in \`Thought\` part.
+
+## User Instruction
+`;
+
 export const getSystemPromptV1_5 = (
   language: 'zh' | 'en',
   useCase: 'normal' | 'poki',

@@ -98,7 +98,7 @@ export function NavHistory({
                   onClick={handleHistory}
                 >
                   <History strokeWidth={2} />
-                  <span>History</span>
+                  <span>历史记录</span>
                   <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                 </SidebarMenuButton>
               </CollapsibleTrigger>
@@ -107,7 +107,11 @@ export function NavHistory({
                   {history.map((item) => (
                     <SidebarMenuSubItem key={item.id} className="group/item">
                       <SidebarMenuSubButton
-                        className={`hover:bg-neutral-100 hover:text-neutral-600 py-5 cursor-pointer ${item.id === currentSessionId ? 'text-neutral-700 bg-white hover:bg-white' : 'text-neutral-500'}`}
+                        className={`py-5 cursor-pointer ${
+                          item.id === currentSessionId
+                            ? 'text-sidebar-accent-foreground bg-sidebar-accent hover:bg-sidebar-accent'
+                            : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                        }`}
                         onClick={() => onSessionClick(item.id)}
                       >
                         {getIcon(
@@ -120,7 +124,7 @@ export function NavHistory({
                         <DropdownMenuTrigger asChild>
                           <SidebarMenuAction className="invisible group-hover/item:visible [&[data-state=open]]:visible mt-1">
                             <MoreHorizontal />
-                            <span className="sr-only">More</span>
+                            <span className="sr-only">更多</span>
                           </SidebarMenuAction>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
@@ -134,7 +138,7 @@ export function NavHistory({
                             onClick={() => handleDelete(item.id)}
                           >
                             <Trash2 className="text-red-400" />
-                            <span>Delete</span>
+                            <span>删除</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

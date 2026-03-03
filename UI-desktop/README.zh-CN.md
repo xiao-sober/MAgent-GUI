@@ -46,28 +46,28 @@ pnpm dev:magent
 
 启动后：修改 `frontend/src/**` 会走前端 HMR；修改 `backend/src/main/**`、`backend/src/preload/**` 需要启用主进程 watch（见下）。
 
-### 主进程/Preload 联动重载（开发更顺手）
+### 主进程/Preload 联动重载（开发更顺手：后端代码改了自动重启，不用手动关开应用。）
 
 ```bash
 cd UI-desktop
 pnpm --filter magent-desktop dev:w
 ```
 
-### 调试模式（打开 sourcemap + 9222 端口）
+### 调试模式（打开 sourcemap + 9222 端口：打开开发者工具，方便找bug）
 
 ```bash
 cd UI-desktop
 pnpm --filter magent-desktop debug
 ```
 
-### 类型检查
+### 类型检查（检查TypeScript代码有没有类型错误，不运行只检查。）
 
 ```bash
 cd UI-desktop
 pnpm --filter magent-desktop typecheck
 ```
 
-### 打包构建（生成安装包/可分发产物）
+### 打包构建（生成安装包/可分发产物：把开发中的代码编译成用户可以安装的软件包。）
 
 ```bash
 cd UI-desktop

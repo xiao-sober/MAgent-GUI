@@ -42,11 +42,42 @@ export enum VlmProvider {
 }
 
 export enum VLMProviderV2 {
-  ui_tars_1_0 = 'Hugging Face for UI-TARS-1.0',
-  ui_tars_1_5 = 'Hugging Face for UI-TARS-1.5',
-  doubao_1_5 = 'VolcEngine Ark for Doubao-1.5-UI-TARS',
-  doubao_1_5_vl = 'VolcEngine Ark for Doubao-1.5-thinking-vision-pro',
+  ui_tars_1_0 = 'MAGENT UI-TARS 1.0 (Hugging Face)',
+  ui_tars_1_5 = 'MAGENT UI-TARS 1.5 (Hugging Face)',
+  doubao_1_5 = 'MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)',
+  doubao_1_5_vl = 'MAGENT Doubao 1.5 Thinking-Vision-Pro (VolcEngine Ark)',
+  qwen_vl = 'MAGENT Qwen-VL (OpenAI Compatible)',
 }
+
+export const VLMProviderV2LegacyValueList = [
+  'Hugging Face for UI-TARS-1.0',
+  'Hugging Face for UI-TARS-1.5',
+  'VolcEngine Ark for Doubao-1.5-UI-TARS',
+  'VolcEngine Ark for Doubao-1.5-thinking-vision-pro',
+] as const;
+
+export type VLMProviderV2Legacy =
+  (typeof VLMProviderV2LegacyValueList)[number];
+
+export const normalizeVLMProviderV2 = (
+  provider?: string | null,
+): VLMProviderV2 | undefined => {
+  if (!provider) return undefined;
+
+  if ((Object.values(VLMProviderV2) as string[]).includes(provider)) {
+    return provider as VLMProviderV2;
+  }
+
+  const legacyMap: Record<VLMProviderV2Legacy, VLMProviderV2> = {
+    'Hugging Face for UI-TARS-1.0': VLMProviderV2.ui_tars_1_0,
+    'Hugging Face for UI-TARS-1.5': VLMProviderV2.ui_tars_1_5,
+    'VolcEngine Ark for Doubao-1.5-UI-TARS': VLMProviderV2.doubao_1_5,
+    'VolcEngine Ark for Doubao-1.5-thinking-vision-pro':
+      VLMProviderV2.doubao_1_5_vl,
+  };
+
+  return legacyMap[provider as VLMProviderV2Legacy];
+};
 
 export enum SearchEngineForSettings {
   GOOGLE = 'google',

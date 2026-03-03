@@ -127,7 +127,11 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
   return (
     <>
-      <Sidebar collapsible="icon" className="select-none" {...props}>
+      <Sidebar
+        collapsible="icon"
+        className="select-none magent-sidebar-glass"
+        {...props}
+      >
         <DragArea></DragArea>
         <SidebarHeader>
           <MAgentHeader showTrigger={location.pathname === '/'} />
@@ -137,7 +141,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               onClick={handleHomeClick}
             >
               <Home />
-              Home
+              首页
             </SidebarMenuButton>
           </SidebarMenu>
         </SidebarHeader>

@@ -88,7 +88,7 @@ const RunMessages = () => {
 
   const renderChatList = () => {
     return (
-      <div className="flex-1 w-full px-12 py-0 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent hover:scrollbar-thumb-gray-400">
+      <div className="flex-1 w-full px-10 py-2 overflow-y-auto scrollbar-thin scrollbar-track-transparent">
         <div ref={containerRef}>
           {!chatMessages?.length && suggestions?.length > 0 && (
             <Prompts suggestions={suggestions} onSelect={handleSelect} />
@@ -147,7 +147,7 @@ const RunMessages = () => {
             );
           })}
 
-          {thinking && <LoadingText text={'Thinking...'} />}
+          {thinking && <LoadingText text={'思考中...'} />}
           {errorMsg && <ErrorMessage text={errorMsg} />}
         </div>
       </div>
@@ -188,7 +188,7 @@ const RunMessages = () => {
       {/* Right Panel */}
       <div
         className={cn(
-          'h-full border-l border-border bg-background transition-all duration-300 ease-in-out',
+          'h-full border-l border-border bg-card/60 backdrop-blur transition-all duration-300 ease-in-out',
           isRightPanelOpen
             ? 'w-1/2 opacity-100'
             : 'w-0 opacity-0 overflow-hidden',

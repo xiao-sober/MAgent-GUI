@@ -109,7 +109,8 @@ export const runAgent = async (
   };
 
   let operatorType: 'computer' | 'browser' = 'computer';
-  let operator: NutJSElectronOperator | DefaultBrowserOperator = new NutJSElectronOperator();
+  let operator: NutJSElectronOperator | DefaultBrowserOperator =
+    new NutJSElectronOperator();
 
   switch (settings.operator) {
     case Operator.LocalComputer:
@@ -145,8 +146,8 @@ export const runAgent = async (
       break;
   }
 
-  let modelVersion = getModelVersion(settings.vlmProvider);
-  let modelConfig: UITarsModelConfig = {
+  const modelVersion = getModelVersion(settings.vlmProvider);
+  const modelConfig: UITarsModelConfig = {
     baseURL: settings.vlmBaseUrl,
     apiKey: settings.vlmApiKey,
     model: settings.vlmModelName,
@@ -158,6 +159,7 @@ export const runAgent = async (
     modelVersion,
     language,
     operatorType,
+    settings.vlmProvider,
   );
 
   const guiAgent = new GUIAgent({

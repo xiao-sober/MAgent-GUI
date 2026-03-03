@@ -70,8 +70,8 @@ export function ShareOptions() {
       shareTimeoutRef.current = setTimeout(() => {
         setIsSharing(false);
         isSharePending.current = false;
-        toast.error('Share timeout', {
-          description: 'Please try again later',
+        toast.error('分享超时', {
+          description: '请稍后再试',
         });
       }, SHARE_TIMEOUT);
 
@@ -116,10 +116,10 @@ export function ShareOptions() {
               reportUrl = url;
               uploadSuccess = true;
               await navigator.clipboard.writeText(url);
-              toast.success('Report link copied to clipboard!');
+              toast.success('报告链接已复制到剪贴板！');
             } catch (error) {
               console.error('Upload report failed:', error);
-              toast.error('Failed to upload report', {
+              toast.error('上传报告失败', {
                 description:
                   error instanceof Error
                     ? error.message
@@ -158,7 +158,7 @@ export function ShareOptions() {
       }
     } catch (error) {
       console.error('Share failed:', error);
-      toast.error('Failed to generate share content', {
+      toast.error('生成分享内容失败', {
         description:
           error instanceof Error ? error.message : JSON.stringify(error),
       });
@@ -199,7 +199,7 @@ export function ShareOptions() {
           <DropdownMenuContent className="mr-4">
             <DropdownMenuItem onClick={() => handleShare('report')}>
               <FileText className="mr-2 h-4 w-4" />
-              Export as HTML
+              导出为 HTML
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -210,14 +210,13 @@ export function ShareOptions() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Share Report</AlertDialogTitle>
+            <AlertDialogTitle>分享报告</AlertDialogTitle>
             <AlertDialogDescription>
-              📢 Would you like to share your report to help us improve{' '}
-              <b>MAGENT</b>? This includes your screen recordings and actions.
+              是否愿意分享你的报告以帮助我们改进 <b>MAGENT</b>
+              ？这将包含你的屏幕录制与操作记录。
               <br />
               <br />
-              💡 We encourage you to create a clean and privacy-free desktop
-              environment before each use.
+              建议你在每次使用前确保桌面环境干净且不包含隐私信息。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -226,14 +225,14 @@ export function ShareOptions() {
                 if (pendingShareType) processShare(pendingShareType, false);
               }}
             >
-              No, just download
+              不，只下载
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (pendingShareType) processShare(pendingShareType, true);
               }}
             >
-              Yes, continue!
+              是，继续
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
