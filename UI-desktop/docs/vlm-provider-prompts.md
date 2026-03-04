@@ -24,9 +24,14 @@ MAGENT Desktop 的 **VLM Provider** 并不是“你在用哪个云厂商/哪家 
 | --- | --- | --- | --- |
 | `MAGENT UI-TARS 1.0 (Hugging Face)` | UI-TARS V1.0 | `click(start_box='[x1, y1, x2, y2]')` 这类方括号 box 格式 | 不确定时可作为保守起点；适合输出为 box 坐标的 UI-TARS 风格模型 |
 | `MAGENT UI-TARS 1.5 (Hugging Face)` | UI-TARS V1.5 | `click(start_box='<|box_start|>(x1,y1)<|box_end|>')` 这类 token-box 格式 | 使用 UI-TARS 1.5 或更贴近其输出约定的模型时优先 |
-| `MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)` | Doubao 1.5（15B 变体） | box 语法与 UI-TARS 1.0 类似，但 prompt/结束动作等约束更接近 Doubao 习惯 | 你使用的模型/服务更像 Doubao 1.5 UI-TARS 输出风格时选它 |
-| `MAGENT Doubao 1.5 Thinking-Vision-Pro (VolcEngine Ark)` | Doubao 1.5（20B 变体） | `click(point='<point>x y</point>')` 这类 point 格式；并支持 `press/release` 等更细粒度动作；在 Browser Operator 下还会提供 `navigate/navigate_back` | 需要更强动作表达能力、或模型输出更贴近 point 格式时优先 |
-| `MAGENT Qwen-VL (OpenAI Compatible)` | UI-TARS V1.0（兼容） | 与 UI-TARS 1.0 相同的 box 格式；但 prompt 会更强调“严格输出可解析的 Action 行”以适配通用 VLM（如 Qwen-VL） | 你使用 Qwen 系列视觉模型（DashScope/OpenAI 兼容网关等）并希望它按 MAGENT 的动作语法输出时选它 |
+| `MAGENT Doubao Seed 1.6 Vision (VolcEngine Ark)` | Doubao Seed 1.6 Vision | `click(point='<point>x y</point>')` 这类 point 格式（坐标范围 0-1000，表示相对坐标） | 适合 `doubao-seed-1-6-vision-*` 等模型，长期可用性更好 |
+| `MAGENT Qwen GUI Plus` | GUI Plus | 严格 JSON 输出：`{ thought, action, parameters }`；动作是大写枚举（CLICK/TYPE/SCROLL/KEY_PRESS/FINISH/FAIL） | 适合 DashScope 的 `gui-plus` 等界面交互专用模型；桌面端会把 JSON 自动转成可执行动作 |
+
+### GUI Plus 推荐配置
+- `VLM Provider`: `MAGENT Qwen GUI Plus`
+- `VLM Base URL`: `https://dashscope.aliyuncs.com/compatible-mode/v1`
+- `VLM Model Name`: `gui-plus`
+- `VLM API KEY`: `sk-2fc849a6d36049f185974d1a3f5d2ca6`
 
 ## 代码里如何决定用哪套 Prompt？
 
@@ -45,7 +50,7 @@ MAGENT Desktop 的 **VLM Provider** 并不是“你在用哪个云厂商/哪家 
 
 ## 自己制作一个 Qwen 系列 Prompt（推荐做法：新增一个 Provider）
 
-如果你希望为某一类模型（例如 Qwen-VL）做更“贴合输出习惯”的 system prompt，建议通过 **新增一个 VLM Provider** 来做隔离，这样不会影响现有 UI-TARS/Doubao 的默认行为。
+如果你希望为某一类模型（例如 GUI Plus / Qwen-VL）做更“贴合输出习惯”的 system prompt，建议通过 **新增一个 VLM Provider** 来做隔离，这样不会影响现有 UI-TARS/Doubao 的默认行为。
 
 最小改动路径：
 

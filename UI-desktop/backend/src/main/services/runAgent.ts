@@ -108,14 +108,12 @@ export const runAgent = async (
     });
   };
 
-  let operatorType: 'computer' | 'browser' = 'computer';
   let operator: NutJSElectronOperator | DefaultBrowserOperator =
     new NutJSElectronOperator();
 
   switch (settings.operator) {
     case Operator.LocalComputer:
       operator = new NutJSElectronOperator();
-      operatorType = 'computer';
       break;
     case Operator.LocalBrowser:
       await checkBrowserAvailability();
@@ -137,12 +135,10 @@ export const runAgent = async (
         getState().status === StatusEnum.CALL_USER,
         getLocalBrowserSearchEngine(settings.searchEngineForBrowser),
       );
-      operatorType = 'browser';
       break;
     default:
       // Fallback to local computer operator.
       operator = new NutJSElectronOperator();
-      operatorType = 'computer';
       break;
   }
 
@@ -158,7 +154,6 @@ export const runAgent = async (
   const systemPrompt = getSpByModelVersion(
     modelVersion,
     language,
-    operatorType,
     settings.vlmProvider,
   );
 

@@ -23,7 +23,7 @@
 | 属性    | 说明                |
 | ----------- | ---------------------- |
 | **类型**    | `string`               |
-| **可选值** | - `MAGENT UI-TARS 1.0 (Hugging Face)`<br /> - `MAGENT UI-TARS 1.5 (Hugging Face)`<br /> - `MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)`<br /> - `MAGENT Doubao 1.5 Thinking-Vision-Pro (VolcEngine Ark)`<br /> - `MAGENT Qwen-VL (OpenAI Compatible)` |
+| **可选值** | - `MAGENT UI-TARS 1.0 (Hugging Face)`<br /> - `MAGENT UI-TARS 1.5 (Hugging Face)`<br /> - `MAGENT Doubao Seed 1.6 Vision (VolcEngine Ark)`<br /> - `MAGENT Qwen GUI Plus` |
 | **必填** | `true`         |
 
 > [!NOTE]
@@ -103,10 +103,10 @@ VLM Model Name: tgi
 
 ```yaml
 Language: cn
-VLM Provider: MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)
+VLM Provider: MAGENT Doubao Seed 1.6 Vision (VolcEngine Ark)
 VLM Base URL: https://ark.cn-beijing.volces.com/api/v3
 VLM API KEY: ARK_API_KEY
-VLM Model Name: doubao-1.5-ui-tars-250328
+VLM Model Name: doubao-seed-1-6-vision-250815
 ```
 
 <br>

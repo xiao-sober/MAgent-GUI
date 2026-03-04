@@ -18,7 +18,7 @@ async function main() {
       provider: 'volcengine',
       id: 'ep-20250510145437-5sxhs',
       apiKey: process.env.ARK_API_KEY,
-      displayName: 'doubao-1.5-thinking-vision-pro',
+      displayName: 'doubao-seed-1-6-vision',
     },
   });
 

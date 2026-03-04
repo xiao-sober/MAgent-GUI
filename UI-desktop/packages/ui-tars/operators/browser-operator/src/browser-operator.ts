@@ -251,6 +251,7 @@ export class BrowserOperator extends Operator {
           break;
 
         case 'right_click':
+        case 'right_single':
           if (startX && startY) await this.handleRightClick(startX, startY);
           else throw new Error(`Missing startX(${startX}) or startY${startX}.`);
           break;

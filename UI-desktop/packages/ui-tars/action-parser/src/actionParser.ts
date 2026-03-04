@@ -13,6 +13,8 @@ import {
 } from '@ui-tars/shared/types';
 import isNumber from 'lodash.isnumber';
 
+const GUI_PLUS_MIN_PIXELS = 4 * IMAGE_FACTOR * IMAGE_FACTOR;
+
 function roundByFactor(num: number, factor: number): number {
   return Math.round(num / factor) * factor;
 }
@@ -56,6 +58,145 @@ function smartResizeForV15(
   }
 
   return [wBar, hBar];
+}
+
+function smartResizeForGuiPlus(
+  height: number,
+  width: number,
+  maxRatio: number = MAX_RATIO,
+  factor: number = IMAGE_FACTOR,
+  minPixels: number = GUI_PLUS_MIN_PIXELS,
+  maxPixels: number = MAX_PIXELS_V1_5,
+): [number, number] | null {
+  return smartResizeForV15(height, width, maxRatio, factor, minPixels, maxPixels);
+}
+
+function clamp01(n: number): number {
+  if (Number.isNaN(n)) return 0;
+  if (n < 0) return 0;
+  if (n > 1) return 1;
+  return n;
+}
+
+function normalizeGuiPlusKey(key: unknown): string {
+  if (typeof key !== 'string') return '';
+  const normalized = key.trim().toLowerCase();
+  if (normalized === 'esc') return 'escape';
+  return normalized;
+}
+
+function tryParseGuiPlusJson(params: {
+  text: string;
+  screenContext?: { width: number; height: number };
+}): PredictionParsed | null {
+  const { text, screenContext } = params;
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+
+  const jsonSlice = text.slice(firstBrace, lastBrace + 1);
+
+  let obj: any;
+  try {
+    obj = JSON.parse(jsonSlice);
+  } catch {
+    return null;
+  }
+
+  if (!obj || typeof obj !== 'object') return null;
+
+  const thought = typeof obj.thought === 'string' ? obj.thought : '';
+  const actionRaw = typeof obj.action === 'string' ? obj.action : '';
+  const action = actionRaw.trim().toUpperCase();
+  const parameters: any =
+    obj.parameters && typeof obj.parameters === 'object' ? obj.parameters : {};
+
+  const action_inputs: ActionInputs = {};
+
+  switch (action) {
+    case 'CLICK': {
+      if (!screenContext?.width || !screenContext?.height) return null;
+      const x = Number(parameters.x);
+      const y = Number(parameters.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+
+      const resized = smartResizeForGuiPlus(
+        screenContext.height,
+        screenContext.width,
+      );
+      if (!resized) return null;
+      const [wBar, hBar] = resized;
+
+      const xRel = clamp01(x / wBar);
+      const yRel = clamp01(y / hBar);
+      action_inputs.start_box = JSON.stringify([xRel, yRel, xRel, yRel]);
+      return {
+        reflection: null,
+        thought,
+        action_type: 'click',
+        action_inputs,
+      };
+    }
+
+    case 'TYPE': {
+      const text = typeof parameters.text === 'string' ? parameters.text : '';
+      const needsEnter = Boolean(parameters.needs_enter);
+      action_inputs.content = needsEnter ? `${text}\n` : text;
+      return {
+        reflection: null,
+        thought,
+        action_type: 'type',
+        action_inputs,
+      };
+    }
+
+    case 'SCROLL': {
+      const direction =
+        typeof parameters.direction === 'string' ? parameters.direction : '';
+      action_inputs.direction = direction;
+      return {
+        reflection: null,
+        thought,
+        action_type: 'scroll',
+        action_inputs,
+      };
+    }
+
+    case 'KEY_PRESS': {
+      action_inputs.key = normalizeGuiPlusKey(parameters.key);
+      return {
+        reflection: null,
+        thought,
+        action_type: 'hotkey',
+        action_inputs,
+      };
+    }
+
+    case 'FINISH': {
+      action_inputs.content =
+        typeof parameters.message === 'string' ? parameters.message : '';
+      return {
+        reflection: null,
+        thought,
+        action_type: 'finished',
+        action_inputs,
+      };
+    }
+
+    case 'FAIL': {
+      action_inputs.content =
+        typeof parameters.reason === 'string' ? parameters.reason : '';
+      return {
+        reflection: null,
+        thought,
+        action_type: 'call_user',
+        action_inputs,
+      };
+    }
+
+    default:
+      return null;
+  }
 }
 
 export function actionParser(params: {
@@ -117,6 +258,10 @@ export function parseActionVlm(
   }
 
   text = text.trim();
+  if (modelVer === UITarsModelVersion.GUI_PLUS) {
+    const parsed = tryParseGuiPlusJson({ text, screenContext });
+    if (parsed) return [parsed];
+  }
   if (mode === 'bc') {
     // Parse thought/reflection based on different text patterns
     if (text.includes('Thought:')) {

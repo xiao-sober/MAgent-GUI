@@ -134,6 +134,12 @@ export class UITarsModel extends Model {
       top_p,
     };
 
+    if (uiTarsVersion === UITarsModelVersion.GUI_PLUS) {
+      // DashScope GUI Plus vendor extension (OpenAI-compatible)
+      // @ts-expect-error - extra_body is not in OpenAI types
+      createCompletionPrams.extra_body = { vl_high_resolution_images: true };
+    }
+
     const createCompletionPramsThinkingVp: ThinkingVisionProModelConfig = {
       ...createCompletionPrams,
       thinking: {
@@ -290,7 +296,8 @@ export class UITarsModel extends Model {
     );
 
     const maxPixels =
-      uiTarsVersion === UITarsModelVersion.V1_5
+      uiTarsVersion === UITarsModelVersion.V1_5 ||
+      uiTarsVersion === UITarsModelVersion.GUI_PLUS
         ? MAX_PIXELS_V1_5
         : uiTarsVersion === UITarsModelVersion.DOUBAO_1_5_15B ||
             uiTarsVersion === UITarsModelVersion.DOUBAO_1_5_20B

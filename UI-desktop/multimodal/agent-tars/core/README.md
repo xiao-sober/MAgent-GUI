@@ -62,7 +62,7 @@ npx @agent-tars/cli@latest
 npm install @agent-tars/cli@latest -g
 
 # Run with your preferred model provider
-agent-tars --provider volcengine --model doubao-1-5-thinking-vision-pro-250428 --apiKey your-api-key
+agent-tars --provider volcengine --model doubao-seed-1-6-vision-250815 --apiKey your-api-key
 agent-tars --provider anthropic --model claude-3-7-sonnet-latest --apiKey your-api-key
 ```
 

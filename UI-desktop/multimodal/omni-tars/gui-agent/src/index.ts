@@ -22,8 +22,7 @@ export interface GUIAgentConfig<TOperator> {
     uiTarsVersion?:
       | 'ui-tars-1.0'
       | 'ui-tars-1.5'
-      | 'doubao-1.5-ui-tars-15b'
-      | 'doubao-1.5-ui-tars-20b';
+      | 'doubao-seed-1-6-vision';
   };
   // ===== Optional =====
   systemPrompt?: string;

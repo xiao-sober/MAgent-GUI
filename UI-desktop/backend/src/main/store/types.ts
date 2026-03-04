@@ -44,16 +44,16 @@ export enum VlmProvider {
 export enum VLMProviderV2 {
   ui_tars_1_0 = 'MAGENT UI-TARS 1.0 (Hugging Face)',
   ui_tars_1_5 = 'MAGENT UI-TARS 1.5 (Hugging Face)',
-  doubao_1_5 = 'MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)',
-  doubao_1_5_vl = 'MAGENT Doubao 1.5 Thinking-Vision-Pro (VolcEngine Ark)',
-  qwen_vl = 'MAGENT Qwen-VL (OpenAI Compatible)',
+  doubao_1_5 = 'MAGENT Doubao Seed 1.6 Vision (VolcEngine Ark)',
+  qwen_vl = 'MAGENT Qwen GUI Plus',
 }
 
 export const VLMProviderV2LegacyValueList = [
   'Hugging Face for UI-TARS-1.0',
   'Hugging Face for UI-TARS-1.5',
   'VolcEngine Ark for Doubao-1.5-UI-TARS',
-  'VolcEngine Ark for Doubao-1.5-thinking-vision-pro',
+  'MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)',
+  'MAGENT Qwen-VL (OpenAI Compatible)',
 ] as const;
 
 export type VLMProviderV2Legacy =
@@ -72,8 +72,8 @@ export const normalizeVLMProviderV2 = (
     'Hugging Face for UI-TARS-1.0': VLMProviderV2.ui_tars_1_0,
     'Hugging Face for UI-TARS-1.5': VLMProviderV2.ui_tars_1_5,
     'VolcEngine Ark for Doubao-1.5-UI-TARS': VLMProviderV2.doubao_1_5,
-    'VolcEngine Ark for Doubao-1.5-thinking-vision-pro':
-      VLMProviderV2.doubao_1_5_vl,
+    'MAGENT Doubao 1.5 UI-TARS (VolcEngine Ark)': VLMProviderV2.doubao_1_5,
+    'MAGENT Qwen-VL (OpenAI Compatible)': VLMProviderV2.qwen_vl,
   };
 
   return legacyMap[provider as VLMProviderV2Legacy];

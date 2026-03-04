@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { parseActionVlm } from '../src/actionParser';
+import { UITarsModelVersion } from '@ui-tars/shared/types';
 
 describe('parseActionVlm', () => {
   // BC mode tests
@@ -134,6 +135,92 @@ Action: click(start_box='(100,200)')
           action_type: 'click',
           action_inputs: {
             start_box: '[0.1,0.2,0.1,0.2]',
+          },
+        },
+      ]);
+    });
+  });
+
+  describe('GUI Plus JSON output', () => {
+    it('should parse CLICK action JSON and normalize coordinates', () => {
+      const input = JSON.stringify({
+        thought: '我看到了浏览器图标，下一步点击它。',
+        action: 'CLICK',
+        parameters: { x: 1400, y: 700 },
+      });
+
+      const result = parseActionVlm(
+        input,
+        [1000, 1000],
+        'bc',
+        { width: 2800, height: 1400 },
+        undefined,
+        UITarsModelVersion.GUI_PLUS,
+      );
+
+      expect(result).toEqual([
+        {
+          reflection: null,
+          thought: '我看到了浏览器图标，下一步点击它。',
+          action_type: 'click',
+          action_inputs: {
+            start_box: '[0.5,0.5,0.5,0.5]',
+          },
+        },
+      ]);
+    });
+
+    it('should parse TYPE action JSON', () => {
+      const input = JSON.stringify({
+        thought: '在输入框里输入内容。',
+        action: 'TYPE',
+        parameters: { text: 'hello', needs_enter: true },
+      });
+
+      const result = parseActionVlm(
+        input,
+        [1000, 1000],
+        'bc',
+        { width: 2800, height: 1400 },
+        undefined,
+        UITarsModelVersion.GUI_PLUS,
+      );
+
+      expect(result).toEqual([
+        {
+          reflection: null,
+          thought: '在输入框里输入内容。',
+          action_type: 'type',
+          action_inputs: {
+            content: 'hello\n',
+          },
+        },
+      ]);
+    });
+
+    it('should parse KEY_PRESS action JSON and normalize key name', () => {
+      const input = JSON.stringify({
+        thought: '关闭弹窗。',
+        action: 'KEY_PRESS',
+        parameters: { key: 'esc' },
+      });
+
+      const result = parseActionVlm(
+        input,
+        [1000, 1000],
+        'bc',
+        { width: 2800, height: 1400 },
+        undefined,
+        UITarsModelVersion.GUI_PLUS,
+      );
+
+      expect(result).toEqual([
+        {
+          reflection: null,
+          thought: '关闭弹窗。',
+          action_type: 'hotkey',
+          action_inputs: {
+            key: 'escape',
           },
         },
       ]);

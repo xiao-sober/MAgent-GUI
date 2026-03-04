@@ -30,11 +30,9 @@ export const getModelVersion = (
     case VLMProviderV2.ui_tars_1_0:
       return UITarsModelVersion.V1_0;
     case VLMProviderV2.doubao_1_5:
-      return UITarsModelVersion.DOUBAO_1_5_15B;
-    case VLMProviderV2.doubao_1_5_vl:
       return UITarsModelVersion.DOUBAO_1_5_20B;
     case VLMProviderV2.qwen_vl:
-      return UITarsModelVersion.V1_0;
+      return UITarsModelVersion.GUI_PLUS;
     default:
       return UITarsModelVersion.V1_0;
   }
@@ -43,7 +41,6 @@ export const getModelVersion = (
 export const getSpByModelVersion = (
   modelVersion: UITarsModelVersion,
   language: 'zh' | 'en',
-  operatorType: 'browser' | 'computer',
   provider?: VLMProviderV2,
 ) => {
   if (provider === VLMProviderV2.qwen_vl) {
@@ -52,7 +49,7 @@ export const getSpByModelVersion = (
 
   switch (modelVersion) {
     case UITarsModelVersion.DOUBAO_1_5_20B:
-      return getSystemPromptDoubao_15_20B(language, operatorType);
+      return getSystemPromptDoubao_15_20B(language);
     case UITarsModelVersion.DOUBAO_1_5_15B:
       return getSystemPromptDoubao_15_15B(language);
     case UITarsModelVersion.V1_5:
