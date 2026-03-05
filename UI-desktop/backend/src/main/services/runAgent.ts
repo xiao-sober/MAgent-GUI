@@ -25,6 +25,7 @@ import {
   getLocalBrowserSearchEngine,
 } from '../utils/agent';
 import { UITarsModelConfig } from '@ui-tars/sdk/core';
+import { recordsService } from '@main/services/records/recordsService';
 
 export const runAgent = async (
   setState: (state: AppState) => void,
@@ -73,6 +74,11 @@ export const runAgent = async (
     ).catch((e) => {
       logger.error('[conversationsWithSoM error]:', e);
       return conversations;
+    });
+
+    // Persist to MySQL (non-blocking, queued).
+    conversationsWithSoM.forEach((conv) => {
+      void recordsService.appendConversation(conv);
     });
 
     const {

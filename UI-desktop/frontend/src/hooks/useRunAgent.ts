@@ -58,6 +58,7 @@ export const useRunAgent = () => {
   const { ensurePermissions } = usePermissions();
 
   const run = async (
+    sessionId: string,
     value: string,
     history: ConversationWithSoM[],
     callback: () => void = () => {},
@@ -78,11 +79,13 @@ export const useRunAgent = () => {
       return;
     }
 
+    const startedAtMs = Date.now();
+
     const initialMessages: Conversation[] = [
       {
         from: 'human',
         value,
-        timing: { start: Date.now(), end: Date.now(), cost: 0 },
+        timing: { start: startedAtMs, end: startedAtMs, cost: 0 },
       },
     ];
     const currentMessages = getState().messages;
@@ -100,7 +103,7 @@ export const useRunAgent = () => {
       }),
     ]);
 
-    await api.runAgent();
+    await api.runAgent({ sessionId, instructionTimingStartMs: startedAtMs });
 
     callback();
   };

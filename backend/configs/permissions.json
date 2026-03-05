@@ -1,6 +1,0 @@
-{
-  "sandbox_mode": true,
-  "allowed_permissions": ["READ_SCREEN"],
-  "require_confirm_permissions": ["CONTROL_SCREEN", "FILE_ACCESS", "NETWORK_ACCESS"]
-}
-

@@ -32,6 +32,7 @@ import { windowManager } from './services/windowManager';
 import { checkBrowserAvailability } from './services/browserCheck';
 import { registerRealtimeAsrIpcHandlers } from './services/realtimeAsrIpc';
 import { realtimeAsrBridge } from './services/realtimeAsrBridge';
+import { recordsService } from './services/records/recordsService';
 
 const { isProd } = env;
 
@@ -86,6 +87,12 @@ const initializeApp = async () => {
 
   await checkBrowserAvailability();
 
+  try {
+    await recordsService.init();
+  } catch (error) {
+    logger.error('[records] init failed:', error);
+  }
+
   // if (env.isDev) {
   await loadDevDebugTools();
   // }
@@ -128,6 +135,9 @@ const initializeApp = async () => {
   app.on('before-quit', () => {
     logger.info('before-quit');
     realtimeAsrBridge.dispose();
+    recordsService.dispose().catch((error) => {
+      logger.error('[records] dispose failed:', error);
+    });
     const windows = BrowserWindow.getAllWindows();
     windows.forEach((window) => window.destroy());
   });

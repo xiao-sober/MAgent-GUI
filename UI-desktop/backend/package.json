@@ -58,6 +58,7 @@
   },
   "dependencies": {
     "@computer-use/node-mac-permissions": "2.2.2",
+    "mysql2": "^3.9.7",
     "sharp": "0.33.3",
     "jose": "^6.0.11"
   },

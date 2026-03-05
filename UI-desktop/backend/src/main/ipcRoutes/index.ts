@@ -9,6 +9,7 @@ import { permissionRoute } from './permission';
 import { agentRoute } from './agent';
 import { browserRoute } from './browser';
 import { settingRoute } from './setting';
+import { recordsRoute } from './records';
 
 const t = initIpc.create();
 
@@ -19,6 +20,7 @@ export const ipcRoutes = t.router({
   ...agentRoute,
   ...browserRoute,
   ...settingRoute,
+  ...recordsRoute,
 });
 export type Router = typeof ipcRoutes;
 

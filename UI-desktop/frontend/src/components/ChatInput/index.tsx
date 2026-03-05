@@ -126,7 +126,7 @@ const ChatInput = ({
       },
     });
 
-    run(instructions, history, () => {
+    run(sessionId, instructions, history, () => {
       setLocalInstructions('');
     });
   };

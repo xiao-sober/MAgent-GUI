@@ -1,1 +1,0 @@
-export { WorkbenchView } from './WorkbenchView';

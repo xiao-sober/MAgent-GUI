@@ -1,2 +1,0 @@
-export { getEnv } from './env';
-

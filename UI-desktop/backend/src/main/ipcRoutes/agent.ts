@@ -7,10 +7,13 @@ import { StatusEnum, Conversation, Message } from '@ui-tars/shared/types';
 import { store } from '@main/store/create';
 import { runAgent } from '@main/services/runAgent';
 import { showWindow } from '@main/window/index';
+import { logger } from '@main/logger';
 
 import { closeScreenMarker } from '@main/window/ScreenMarker';
 import { GUIAgent } from '@ui-tars/sdk';
 import { Operator } from '@ui-tars/sdk/core';
+import { recordsService } from '@main/services/records/recordsService';
+import { SettingStore } from '@main/store/setting';
 
 const t = initIpc.create();
 
@@ -42,7 +45,9 @@ export class GUIAgentManager {
 }
 
 export const agentRoute = t.router({
-  runAgent: t.procedure.input<void>().handle(async () => {
+  runAgent: t.procedure
+    .input<{ sessionId: string; instructionTimingStartMs?: number }>()
+    .handle(async ({ input }) => {
     const { thinking } = store.getState();
     if (thinking) {
       return;
@@ -54,9 +59,46 @@ export const agentRoute = t.router({
       errorMsg: null,
     });
 
-    await runAgent(store.setState, store.getState);
+    const instructions = store.getState().instructions || '';
+    const settings = SettingStore.getStore();
 
-    store.setState({ thinking: false });
+    await recordsService.beginLiveRun({
+      sessionId: input.sessionId,
+      sessionName: instructions,
+      sessionOperator: settings.operator,
+      instructionText: instructions,
+      instructionTimingStartMs: input.instructionTimingStartMs,
+    });
+
+    try {
+      await runAgent(store.setState, store.getState);
+    } catch (error) {
+      logger.error('[agentRoute.runAgent] uncaught error:', error);
+      store.setState({
+        ...store.getState(),
+        status: StatusEnum.ERROR,
+        errorMsg: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      store.setState({ thinking: false });
+
+      const { status, restUserData, errorMsg } = store.getState();
+      let errorJson: unknown = null;
+      if (errorMsg) {
+        try {
+          errorJson = JSON.parse(errorMsg);
+        } catch {
+          errorJson = { message: errorMsg };
+        }
+      }
+
+      await recordsService.endActiveRun({
+        status,
+        restUserData,
+        errorJson,
+        endedAtMs: Date.now(),
+      });
+    }
   }),
   pauseRun: t.procedure.input<void>().handle(async () => {
     const guiAgent = GUIAgentManager.getInstance().getAgent();
@@ -86,6 +128,23 @@ export const agentRoute = t.router({
     }
 
     closeScreenMarker();
+
+    const { restUserData, errorMsg } = store.getState();
+    let errorJson: unknown = null;
+    if (errorMsg) {
+      try {
+        errorJson = JSON.parse(errorMsg);
+      } catch {
+        errorJson = { message: errorMsg };
+      }
+    }
+
+    await recordsService.endActiveRun({
+      status: StatusEnum.END,
+      restUserData,
+      errorJson,
+      endedAtMs: Date.now(),
+    });
   }),
   setInstructions: t.procedure
     .input<{ instructions: string }>()
