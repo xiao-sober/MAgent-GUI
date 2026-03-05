@@ -31,7 +31,7 @@ MAGENT Desktop 的 **VLM Provider** 并不是“你在用哪个云厂商/哪家 
 - `VLM Provider`: `MAGENT Qwen GUI Plus`
 - `VLM Base URL`: `https://dashscope.aliyuncs.com/compatible-mode/v1`
 - `VLM Model Name`: `gui-plus`
-- `VLM API KEY`: `sk-2fc849a6d36049f185974d1a3f5d2ca6`
+- `VLM API KEY`: `YOUR_API_KEY`
 
 ## 代码里如何决定用哪套 Prompt？
 

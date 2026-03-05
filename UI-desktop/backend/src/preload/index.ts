@@ -9,7 +9,11 @@ import type { UTIOPayload } from '@ui-tars/utio';
 
 import type { AppState, LocalStore } from '@main/store/types';
 
-export type Channels = '';
+export type Channels =
+  | 'asr:start'
+  | 'asr:stop'
+  | 'asr:audio'
+  | 'asr:event';
 
 const electronHandler = {
   ipcRenderer: {

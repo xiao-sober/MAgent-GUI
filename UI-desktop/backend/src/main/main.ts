@@ -30,6 +30,8 @@ import { registerSettingsHandlers } from './services/settings';
 import { sanitizeState } from './utils/sanitizeState';
 import { windowManager } from './services/windowManager';
 import { checkBrowserAvailability } from './services/browserCheck';
+import { registerRealtimeAsrIpcHandlers } from './services/realtimeAsrIpc';
+import { realtimeAsrBridge } from './services/realtimeAsrBridge';
 
 const { isProd } = env;
 
@@ -125,6 +127,7 @@ const initializeApp = async () => {
 
   app.on('before-quit', () => {
     logger.info('before-quit');
+    realtimeAsrBridge.dispose();
     const windows = BrowserWindow.getAllWindows();
     windows.forEach((window) => window.destroy());
   });
@@ -198,6 +201,7 @@ const registerIPCHandlers = (
   registerSettingsHandlers();
   // register ipc services routes
   registerIpcMain(ipcRoutes);
+  registerRealtimeAsrIpcHandlers();
 
   return { unsubscribe };
 };

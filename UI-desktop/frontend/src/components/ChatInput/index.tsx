@@ -20,12 +20,13 @@ import { Button } from '@renderer/components/ui/button';
 // import { useScreenRecord } from '@renderer/hooks/useScreenRecord';
 import { api } from '@renderer/api';
 
-import { Play, Send, Square, Loader2 } from 'lucide-react';
+import { Play, Send, Square, Loader2, Mic, MicOff } from 'lucide-react';
 import { Textarea } from '@renderer/components/ui/textarea';
 import { useSession } from '@renderer/hooks/useSession';
 
 import { Operator } from '@main/store/types';
 import { useSetting } from '../../hooks/useSetting';
+import { useRealtimeAsr } from '@renderer/hooks/useRealtimeAsr';
 
 const ChatInput = ({
   operator,
@@ -50,6 +51,14 @@ const ChatInput = ({
   const { settings, updateSetting } = useSetting();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const running = status === StatusEnum.RUNNING;
+  const {
+    listening: asrListening,
+    starting: asrStarting,
+    text: asrText,
+    start: startAsr,
+    stop: stopAsr,
+  } = useRealtimeAsr();
+  const asrBaseRef = useRef('');
 
   useEffect(() => {
     if (textareaRef.current) {
@@ -98,6 +107,10 @@ const ChatInput = ({
       }
     }
 
+    if (asrListening) {
+      await stopAsr();
+    }
+
     const instructions = getInstantInstructions();
 
     console.log('startRun', instructions, restUserData);
@@ -120,6 +133,9 @@ const ChatInput = ({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) {
+      return;
+    }
+    if (asrListening || asrStarting) {
       return;
     }
 
@@ -151,6 +167,37 @@ const ChatInput = ({
     await api.clearHistory();
   };
 
+  useEffect(() => {
+    if (!asrListening) {
+      return;
+    }
+    if (!asrText) {
+      return;
+    }
+
+    const base = asrBaseRef.current;
+    const joined = base
+      ? `${base}${base.endsWith('\n') || base.endsWith(' ') ? '' : ' '}${asrText}`
+      : asrText;
+    setLocalInstructions(joined);
+  }, [asrListening, asrText]);
+
+  const toggleAsr = async () => {
+    if (running || disabled || asrStarting) return;
+
+    if (asrListening) {
+      await stopAsr();
+      return;
+    }
+
+    asrBaseRef.current = localInstructions;
+    try {
+      await startAsr({ language: 'zh' });
+    } catch {
+      // toast is already handled in hook
+    }
+  };
+
   const renderButton = () => {
     if (running) {
       return (
@@ -170,15 +217,15 @@ const ChatInput = ({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8 bg-pink-100 hover:bg-pink-200 text-pink-500 border-pink-200"
-                onClick={startRun}
-                disabled={!getInstantInstructions()}
-              >
-                <Play className="h-4 w-4" />
-              </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="h-8 w-8 bg-pink-100 hover:bg-pink-200 text-pink-500 border-pink-200"
+                  onClick={startRun}
+                  disabled={!getInstantInstructions() || asrListening || asrStarting}
+                >
+                  <Play className="h-4 w-4" />
+                </Button>
             </TooltipTrigger>
             <TooltipContent>
               <p className="whitespace-pre-line">
@@ -196,7 +243,7 @@ const ChatInput = ({
         size="icon"
         className="h-8 w-8"
         onClick={startRun}
-        disabled={!getInstantInstructions() || disabled}
+        disabled={!getInstantInstructions() || disabled || asrListening || asrStarting}
       >
         <Send className="h-4 w-4" />
       </Button>
@@ -219,6 +266,7 @@ const ChatInput = ({
             className="min-h-[120px] rounded-2xl resize-none px-4 pb-16"
             value={localInstructions}
             disabled={running || disabled}
+            readOnly={asrListening}
             onChange={(e) => setLocalInstructions(e.target.value)}
             onKeyDown={handleKeyDown}
           />
@@ -226,6 +274,32 @@ const ChatInput = ({
             {running && (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             )}
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className={`h-8 w-8 ${
+                      asrListening
+                        ? 'bg-blue-100 hover:bg-blue-200 text-blue-600 border-blue-200'
+                        : ''
+                    }`}
+                    onClick={toggleAsr}
+                    disabled={running || disabled || asrStarting}
+                  >
+                    {asrListening ? (
+                      <MicOff className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{asrListening ? '停止语音输入' : '语音输入（实时转文字）'}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             {renderButton()}
           </div>
         </div>
