@@ -246,6 +246,11 @@ const LocalOperator = () => {
 
             // Find the finished step (VL 1.5 Model)
             const finishedStep = getFinishedContent(predictionParsed);
+            const assistantText =
+              finishedStep ||
+              (!predictionParsed?.length && message.value?.trim()
+                ? message.value
+                : '');
 
             return (
               <div key={idx}>
@@ -257,7 +262,9 @@ const LocalOperator = () => {
                   />
                 ) : null}
 
-                {!!finishedStep && <AssistantTextMessage text={finishedStep} />}
+                {!!assistantText && (
+                  <AssistantTextMessage text={assistantText} />
+                )}
               </div>
             );
           })}

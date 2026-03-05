@@ -33,6 +33,7 @@ import { checkBrowserAvailability } from './services/browserCheck';
 import { registerRealtimeAsrIpcHandlers } from './services/realtimeAsrIpc';
 import { realtimeAsrBridge } from './services/realtimeAsrBridge';
 import { recordsService } from './services/records/recordsService';
+import { knowledgeBaseService } from './services/kb/knowledgeBaseService';
 
 const { isProd } = env;
 
@@ -135,6 +136,7 @@ const initializeApp = async () => {
   app.on('before-quit', () => {
     logger.info('before-quit');
     realtimeAsrBridge.dispose();
+    knowledgeBaseService.dispose();
     recordsService.dispose().catch((error) => {
       logger.error('[records] dispose failed:', error);
     });

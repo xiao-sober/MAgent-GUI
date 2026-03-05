@@ -26,6 +26,80 @@ import {
 } from '../utils/agent';
 import { UITarsModelConfig } from '@ui-tars/sdk/core';
 import { recordsService } from '@main/services/records/recordsService';
+import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
+
+const buildKbGuideBlock = (params: {
+  language: 'zh' | 'en';
+  results: any[];
+  maxItems?: number;
+}) => {
+  const maxItems = Math.max(1, Math.min(8, params.maxItems ?? 4));
+  const items = (params.results || []).slice(0, maxItems);
+  if (!items.length) return '';
+
+  const lines: string[] = [];
+  const isZh = params.language === 'zh';
+  lines.push(isZh ? '## 检索到的经验（知识库）' : '## Retrieved Experience (Knowledge Base)');
+  lines.push(
+    isZh
+      ? [
+          '下面是从本地知识库检索到的相似历史操作片段。',
+          '仅作为参考：当前界面可能不同。',
+          '如果界面不匹配，请以当前截图/可见证据为准，调整下一步动作。',
+          '涉及删除/付款等高风险操作时，请先向用户确认再继续。',
+        ].join('')
+      : [
+          'Below are similar past operation snippets retrieved from your local knowledge base.',
+          'Use them as guidance only; the current UI may differ.',
+          'If the UI does not match, rely on current visual evidence and adapt the next action.',
+          'For destructive/paid actions, ask the user for confirmation before proceeding.',
+        ].join(' '),
+  );
+  lines.push('');
+
+  for (const [idx, r] of items.entries()) {
+    const score =
+      typeof r?.score === 'number' && Number.isFinite(r.score)
+        ? r.score.toFixed(3)
+        : null;
+    const startedAt =
+      typeof r?.run_started_at_ms === 'number' && Number.isFinite(r.run_started_at_ms)
+        ? new Date(r.run_started_at_ms).toISOString().replace('T', ' ').slice(0, 19)
+        : null;
+    const title = String(r?.instruction_text || r?.doc_id || '').trim();
+    const stepSeq =
+      typeof r?.step_seq === 'number' && Number.isFinite(r.step_seq)
+        ? r.step_seq
+        : null;
+
+    const actionTypes = Array.isArray(r?.action_types)
+      ? (r.action_types as unknown[])
+          .filter((x) => typeof x === 'string' && x)
+          .slice(0, 12)
+          .join(' → ')
+      : '';
+
+    const summaryRaw = String(r?.assistant_summary || '').trim();
+    const summary =
+      summaryRaw.length > 260 ? summaryRaw.slice(0, 260).trimEnd() + '…' : summaryRaw;
+
+    const headParts = [
+      `[${idx + 1}]`,
+      title ? (isZh ? `任务: ${title}` : `Task: ${title}`) : '',
+      startedAt ? (isZh ? `时间: ${startedAt}` : `Time: ${startedAt}`) : '',
+      score ? (isZh ? `相似度: ${score}` : `Score: ${score}`) : '',
+      stepSeq != null ? (isZh ? `步骤: ${stepSeq}` : `Step: ${stepSeq}`) : '',
+    ].filter(Boolean);
+    lines.push('- ' + headParts.join(' | '));
+    if (actionTypes) lines.push(`  ${isZh ? '动作' : 'Actions'}: ${actionTypes}`);
+    if (summary) lines.push(`  ${isZh ? '提示' : 'Hint'}: ${summary}`);
+    lines.push('');
+  }
+
+  lines.push(isZh ? '## 经验片段结束' : '## End of Retrieved Experience');
+
+  return lines.join('\n');
+};
 
 export const runAgent = async (
   setState: (state: AppState) => void,
@@ -39,6 +113,16 @@ export const runAgent = async (
   const language = settings.language ?? 'en';
 
   logger.info('settings.operator', settings.operator);
+
+  // Kick off KB retrieval early (non-blocking). We'll await it before starting the model run.
+  const kbGuidePromise = knowledgeBaseService
+    .search({ text: instructions, topK: 5 })
+    .catch((error) => {
+      logger.info('[KB][guide] search failed; continuing without guide', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { results: [] as any[] } as any;
+    });
 
   const handleData: GUIAgentConfig<NutJSElectronOperator>['onData'] = async ({
     data,
@@ -80,6 +164,9 @@ export const runAgent = async (
     conversationsWithSoM.forEach((conv) => {
       void recordsService.appendConversation(conv);
     });
+
+    // Persist to local Knowledge Base (non-blocking, queued).
+    knowledgeBaseService.appendConversations(conversationsWithSoM);
 
     const {
       screenshotBase64,
@@ -163,6 +250,34 @@ export const runAgent = async (
     settings.vlmProvider,
   );
 
+  let kbGuideBlock = '';
+  try {
+    const kbResp = await Promise.race([
+      kbGuidePromise,
+      new Promise<{ results: any[] }>((resolve) =>
+        setTimeout(() => resolve({ results: [] }), 20_000),
+      ),
+    ]);
+
+    const guideBlock = buildKbGuideBlock({
+      language,
+      results: (kbResp as any)?.results || [],
+      maxItems: 4,
+    });
+    if (guideBlock) {
+      kbGuideBlock = guideBlock;
+      logger.info('[KB][guide] injected', {
+        results: ((kbResp as any)?.results || []).length,
+      });
+    } else {
+      logger.info('[KB][guide] no results');
+    }
+  } catch (error) {
+    logger.info('[KB][guide] injection skipped', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+
   const guiAgent = new GUIAgent({
     model: modelConfig,
     systemPrompt: systemPrompt,
@@ -203,13 +318,22 @@ export const runAgent = async (
   UTIOService.getInstance().sendInstruction(instructions);
 
   const { sessionHistoryMessages } = getState();
+  const sessionHistoryMessagesWithKbGuide = kbGuideBlock
+    ? [
+        ...sessionHistoryMessages,
+        {
+          from: 'human' as const,
+          value: kbGuideBlock,
+        },
+      ]
+    : sessionHistoryMessages;
 
   beforeAgentRun(settings.operator);
 
   const startTime = Date.now();
 
   await guiAgent
-    .run(instructions, sessionHistoryMessages, modelAuthHdrs)
+    .run(instructions, sessionHistoryMessagesWithKbGuide, modelAuthHdrs)
     .catch((e) => {
       logger.error('[runAgentLoop error]', e);
       setState({

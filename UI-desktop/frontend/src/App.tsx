@@ -12,6 +12,7 @@ import './styles/globals.css';
 
 const Home = lazy(() => import('./pages/home'));
 const LocalOperator = lazy(() => import('./pages/local'));
+const KnowledgeBase = lazy(() => import('./pages/kb'));
 
 const Widget = lazy(() => import('./pages/widget'));
 
@@ -29,6 +30,7 @@ export default function App() {
           <Route element={<MainLayout />}>
             <Route path="/" element={<Home />} />
             <Route path="/local" element={<LocalOperator />} />
+            <Route path="/kb" element={<KnowledgeBase />} />
           </Route>
 
           <Route path="/widget" element={<Widget />} />

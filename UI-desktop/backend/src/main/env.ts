@@ -59,6 +59,23 @@ export const mysqlConnectionLimit = Number(
 );
 export const artifactRoot = process.env.MAGENT_ARTIFACT_ROOT;
 
+// Knowledge Base (local-first multimodal KB + vector index on disk)
+export const kbRoot =
+  process.env.KB_ROOT ||
+  (process.platform === 'win32'
+    ? 'E:\\KnowledgeBase'
+    : path.join(os.homedir(), 'KnowledgeBase'));
+export const kbAutoLearn =
+  process.env.KB_AUTO_LEARN == null
+    ? true
+    : ['1', 'true', 'yes', 'on'].includes(
+        String(process.env.KB_AUTO_LEARN).trim().toLowerCase(),
+      );
+export const kbEmbedModel = process.env.KB_EMBED_MODEL || 'qwen3-vl-embedding';
+export const kbEmbedDim = process.env.KB_EMBED_DIM
+  ? Number(process.env.KB_EMBED_DIM)
+  : undefined;
+
 const { platform } = process;
 export const isMacOS = platform === 'darwin';
 

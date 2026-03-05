@@ -138,9 +138,10 @@ const RunMessages = () => {
                   />
                 ) : null}
 
-                {finishedStep?.action_inputs?.content ? (
+                {finishedStep?.action_inputs?.content ||
+                (!predictionParsed?.length && message.value?.trim()) ? (
                   <AssistantTextMessage
-                    text={finishedStep.action_inputs.content}
+                    text={finishedStep?.action_inputs?.content || message.value}
                   />
                 ) : null}
               </div>

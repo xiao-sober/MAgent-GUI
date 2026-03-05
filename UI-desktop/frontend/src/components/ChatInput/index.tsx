@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { IMAGE_PLACEHOLDER } from '@ui-tars/shared/constants';
-import { StatusEnum } from '@ui-tars/shared/types';
+import { Conversation, StatusEnum } from '@ui-tars/shared/types';
 
 import { useRunAgent } from '@renderer/hooks/useRunAgent';
 import { useStore } from '@renderer/hooks/useStore';
@@ -27,6 +27,10 @@ import { useSession } from '@renderer/hooks/useSession';
 import { Operator } from '@main/store/types';
 import { useSetting } from '../../hooks/useSetting';
 import { useRealtimeAsr } from '@renderer/hooks/useRealtimeAsr';
+import {
+  buildGuidedFallbackReply,
+  shouldUseGuidedFallback,
+} from '@renderer/utils/assistantFallback';
 
 const ChatInput = ({
   operator,
@@ -98,7 +102,42 @@ const ChatInput = ({
 
   // console.log('running', 'status', status, running);
 
+  const appendGuidedFallback = async (instructionText: string) => {
+    const startedAtMs = Date.now();
+    const reply = buildGuidedFallbackReply(operator);
+
+    const newMessages: Conversation[] = [
+      {
+        from: 'human',
+        value: instructionText,
+        timing: { start: startedAtMs, end: startedAtMs, cost: 0 },
+      },
+      {
+        from: 'gpt',
+        value: reply,
+        timing: { start: startedAtMs, end: startedAtMs, cost: 0 },
+      },
+    ];
+
+    await Promise.all([
+      api.setInstructions({ instructions: instructionText }),
+      api.setMessages({ messages: [...(messages || []), ...newMessages] }),
+    ]);
+
+    setLocalInstructions('');
+  };
+
   const startRun = async () => {
+    const instructions = getInstantInstructions();
+    if (!instructions) {
+      return;
+    }
+
+    if (!isCallUser && shouldUseGuidedFallback(instructions)) {
+      await appendGuidedFallback(instructions);
+      return;
+    }
+
     if (checkBeforeRun) {
       const checked = await checkBeforeRun();
 
@@ -110,8 +149,6 @@ const ChatInput = ({
     if (asrListening) {
       await stopAsr();
     }
-
-    const instructions = getInstantInstructions();
 
     console.log('startRun', instructions, restUserData);
 
@@ -217,15 +254,17 @@ const ChatInput = ({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="h-8 w-8 bg-pink-100 hover:bg-pink-200 text-pink-500 border-pink-200"
-                  onClick={startRun}
-                  disabled={!getInstantInstructions() || asrListening || asrStarting}
-                >
-                  <Play className="h-4 w-4" />
-                </Button>
+              <Button
+                variant="secondary"
+                size="icon"
+                className="h-8 w-8 bg-pink-100 hover:bg-pink-200 text-pink-500 border-pink-200"
+                onClick={startRun}
+                disabled={
+                  !getInstantInstructions() || asrListening || asrStarting
+                }
+              >
+                <Play className="h-4 w-4" />
+              </Button>
             </TooltipTrigger>
             <TooltipContent>
               <p className="whitespace-pre-line">
@@ -243,7 +282,9 @@ const ChatInput = ({
         size="icon"
         className="h-8 w-8"
         onClick={startRun}
-        disabled={!getInstantInstructions() || disabled || asrListening || asrStarting}
+        disabled={
+          !getInstantInstructions() || disabled || asrListening || asrStarting
+        }
       >
         <Send className="h-4 w-4" />
       </Button>
@@ -296,7 +337,9 @@ const ChatInput = ({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>{asrListening ? '停止语音输入' : '语音输入（实时转文字）'}</p>
+                  <p>
+                    {asrListening ? '停止语音输入' : '语音输入（实时转文字）'}
+                  </p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

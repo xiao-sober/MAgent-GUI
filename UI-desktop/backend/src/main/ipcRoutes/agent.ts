@@ -14,6 +14,7 @@ import { GUIAgent } from '@ui-tars/sdk';
 import { Operator } from '@ui-tars/sdk/core';
 import { recordsService } from '@main/services/records/recordsService';
 import { SettingStore } from '@main/store/setting';
+import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
 
 const t = initIpc.create();
 
@@ -70,6 +71,13 @@ export const agentRoute = t.router({
       instructionTimingStartMs: input.instructionTimingStartMs,
     });
 
+    await knowledgeBaseService.beginLiveRun({
+      sessionId: input.sessionId,
+      instructionText: instructions,
+      operator: settings.operator,
+      startedAtMs: input.instructionTimingStartMs,
+    });
+
     try {
       await runAgent(store.setState, store.getState);
     } catch (error) {
@@ -96,6 +104,16 @@ export const agentRoute = t.router({
         status,
         restUserData,
         errorJson,
+        endedAtMs: Date.now(),
+      });
+
+      await knowledgeBaseService.endActiveRun({
+        status:
+          status === StatusEnum.ERROR
+            ? 'error'
+            : status === StatusEnum.USER_STOPPED
+              ? 'user_stopped'
+              : 'end',
         endedAtMs: Date.now(),
       });
     }
@@ -143,6 +161,11 @@ export const agentRoute = t.router({
       status: StatusEnum.END,
       restUserData,
       errorJson,
+      endedAtMs: Date.now(),
+    });
+
+    await knowledgeBaseService.endActiveRun({
+      status: 'end',
       endedAtMs: Date.now(),
     });
   }),

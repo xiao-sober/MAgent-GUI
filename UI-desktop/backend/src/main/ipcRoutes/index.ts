@@ -10,6 +10,7 @@ import { agentRoute } from './agent';
 import { browserRoute } from './browser';
 import { settingRoute } from './setting';
 import { recordsRoute } from './records';
+import { kbRoute } from './kb';
 
 const t = initIpc.create();
 
@@ -21,6 +22,7 @@ export const ipcRoutes = t.router({
   ...browserRoute,
   ...settingRoute,
   ...recordsRoute,
+  ...kbRoute,
 });
 export type Router = typeof ipcRoutes;
 

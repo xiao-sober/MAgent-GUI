@@ -4,7 +4,7 @@
  */
 import { useCallback, useState, type ComponentProps } from 'react';
 import { useNavigate, useLocation } from 'react-router';
-import { Home } from 'lucide-react';
+import { Database, Home } from 'lucide-react';
 
 import {
   Sidebar,
@@ -42,7 +42,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const { status } = useStore();
   const [isNavDialogOpen, setNavDialogOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<
-    'home' | { type: 'session'; id: string } | null
+    'home' | 'kb' | { type: 'session'; id: string } | null
   >(null);
 
   const needsConfirm =
@@ -52,6 +52,11 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
   const goHome = useCallback(async () => {
     await navigate('/');
+    await setActiveSession('');
+  }, [navigate, setActiveSession]);
+
+  const goKb = useCallback(async () => {
+    await navigate('/kb');
     await setActiveSession('');
   }, [navigate, setActiveSession]);
 
@@ -85,6 +90,15 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
     }
   }, [needsConfirm]);
 
+  const handleKbClick = useCallback(() => {
+    if (needsConfirm) {
+      setPendingAction('kb');
+      setNavDialogOpen(true);
+    } else {
+      goKb();
+    }
+  }, [needsConfirm, goKb]);
+
   const handleSessionClick = useCallback(
     (sessionId: string) => {
       if (needsConfirm) {
@@ -103,12 +117,14 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
 
     if (pendingAction === 'home') {
       await goHome();
+    } else if (pendingAction === 'kb') {
+      await goKb();
     } else if (pendingAction?.type === 'session') {
       await onSessionClick(pendingAction.id);
     }
     setPendingAction(null);
     setNavDialogOpen(false);
-  }, [pendingAction, goHome, onSessionClick]);
+  }, [pendingAction, goHome, goKb, onSessionClick]);
 
   const onCancel = useCallback(() => {
     setPendingAction(null);
@@ -142,6 +158,10 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
             >
               <Home />
               首页
+            </SidebarMenuButton>
+            <SidebarMenuButton className="font-medium" onClick={handleKbClick}>
+              <Database />
+              知识库
             </SidebarMenuButton>
           </SidebarMenu>
         </SidebarHeader>

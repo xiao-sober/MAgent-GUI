@@ -45,6 +45,15 @@ const filterAndTransformWithMap = (
           };
         }
         return undefined;
+      } else if (
+        conv.from === 'gpt' &&
+        conv.value?.trim() &&
+        conv.value !== '<image>'
+      ) {
+        return {
+          from: conv.from,
+          value: conv.value,
+        };
       } else {
         return undefined;
       }

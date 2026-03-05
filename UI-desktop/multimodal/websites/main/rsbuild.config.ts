@@ -1,6 +1,7 @@
 import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginHtmlGenerator } from './src/build/htmlGeneratorPlugin';
+import path from 'node:path';
 
 export default defineConfig({
   plugins: [
@@ -29,8 +30,7 @@ export default defineConfig({
   html: {
     title: 'Agent TARS - Open-source Multimodal AI Agent',
     template: 'public/index.html',
-    favicon:
-      'https://github.com/bytedance/UI-TARS-desktop/blob/main/apps/ui-tars/resources/favicon-32x32.png?raw=true',
+    favicon: path.resolve(__dirname, '../../../backend/resources/icon.png'),
     meta: {
       description:
         'Agent TARS is an open-source multimodal AI agent designed to revolutionize GUI interaction by visually interpreting web pages and seamlessly integrating with command lines and file systems.',

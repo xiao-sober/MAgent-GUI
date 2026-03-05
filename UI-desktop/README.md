@@ -14,6 +14,10 @@ MAGENT Desktop is a **local-first** multimodal AI Agent GUI for controlling your
 
 See `docs/quick-start.md`.
 
+## Knowledge Base
+
+See `docs/knowledge-base.md` (local multimodal KB powered by DashScope `qwen3-vl-embedding`).
+
 ## Project Layout
 
 - `backend/`: Electron main process + preload
