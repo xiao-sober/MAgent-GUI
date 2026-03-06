@@ -6,31 +6,40 @@
  * Copyright (c) 2021 Tim Fish
  * https://github.com/timfish/forge-externals-plugin/blob/master/LICENSE
  */
-import { Walker, DepType } from 'flora-colossus';
-import { dirname } from 'path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { findUpSync } from './findUp';
 
+type PackageJson = {
+  cpu?: string[];
+  dependencies?: Record<string, string>;
+  name?: string;
+  optionalDependencies?: Record<string, string>;
+  os?: string[];
+};
+
 export const getModuleRoot = (cwd: string, pkgName: string): string => {
-  let moduleEntryPath;
-  try {
-    moduleEntryPath = dirname(
-      require.resolve(`${pkgName}/package.json`, {
-        paths: [cwd || process.cwd()],
-      }),
-    );
-  } catch (error) {
-    moduleEntryPath = dirname(
-      require.resolve(pkgName, {
-        paths: [cwd || process.cwd()],
-      }),
-    );
-    console.warn(
-      'Failed to read package.json:',
-      error,
-      'new_entry_path',
-      moduleEntryPath,
-    );
+  const paths = [cwd || process.cwd()];
+  const candidates = [`${pkgName}/package.json`, `${pkgName}/package`, pkgName];
+  let moduleEntryPath = '';
+
+  for (const candidate of candidates) {
+    try {
+      moduleEntryPath = dirname(
+        require.resolve(candidate, {
+          paths,
+        }),
+      );
+      break;
+    } catch {
+      continue;
+    }
   }
+
+  if (!moduleEntryPath) {
+    throw new Error(`Failed to resolve module root for ${pkgName}`);
+  }
+
   let pkgPath = findUpSync('package.json', {
     cwd: moduleEntryPath,
   });
@@ -68,47 +77,109 @@ export const getModuleRoot = (cwd: string, pkgName: string): string => {
   return moduleRoot;
 };
 
-export async function getExternalPkgsDependencies(
-  pkgNames: string[],
-  cwd: string = process.cwd(),
-): Promise<
-  {
-    name: string;
-    path: string;
-  }[]
-> {
-  const dependenciesMap = new Map<string, { name: string; path: string }>();
-  pkgNames.forEach((name) => {
-    dependenciesMap.set(name, { name, path: getModuleRoot(cwd, name) });
-  });
+const readPackageJson = (moduleRoot: string): PackageJson =>
+  JSON.parse(readFileSync(join(moduleRoot, 'package.json'), 'utf8'));
 
-  for (const pkgName of pkgNames) {
-    try {
-      const moduleRoot = getModuleRoot(cwd, pkgName);
-      // console.log('moduleRoot', moduleRoot);
-
-      const walker = new Walker(moduleRoot);
-      // These are private so it's quite nasty!
-      // @ts-ignore
-      walker.modules = [];
-      // @ts-ignore
-      await walker.walkDependenciesForModule(moduleRoot, DepType.PROD);
-      // @ts-ignore
-      walker.modules
-        .filter((dep: any) => dep.nativeModuleType === DepType.PROD)
-        .forEach((dep: any) =>
-          dependenciesMap.set(dep.name, {
-            name: dep.name,
-            path: dep.path,
-          }),
-        );
-
-      // @ts-ignore
-      // console.log('walker.modules', walker.modules);
-    } catch (error) {
-      console.warn('error', error);
-    }
+const isSupportedOnCurrentTarget = (
+  constraints: string[] | undefined,
+  currentValue: string,
+) => {
+  if (!constraints?.length) {
+    return true;
   }
 
-  return Array.from(dependenciesMap.values());
+  const include = constraints.filter((value) => !value.startsWith('!'));
+  const exclude = constraints
+    .filter((value) => value.startsWith('!'))
+    .map((value) => value.slice(1));
+
+  if (exclude.includes(currentValue)) {
+    return false;
+  }
+
+  return include.length === 0 || include.includes(currentValue);
+};
+
+const isPackageCompatible = (pkg: PackageJson) =>
+  isSupportedOnCurrentTarget(pkg.os, process.platform) &&
+  isSupportedOnCurrentTarget(pkg.cpu, process.arch);
+
+const resolveModuleRoot = (
+  cwd: string,
+  pkgName: string,
+  optional: boolean,
+): string => {
+  try {
+    return getModuleRoot(cwd, pkgName);
+  } catch (error) {
+    if (!optional) {
+      console.warn('Failed to resolve package root:', pkgName, error);
+    }
+    return '';
+  }
+};
+
+export function getExternalPkgsDependencies(
+  pkgNames: string[],
+  cwd: string = process.cwd(),
+): {
+  name: string;
+  path: string;
+}[] {
+  const dependenciesMap = new Map<string, { name: string; path: string }>();
+  const visited = new Set<string>();
+  const pending = pkgNames.map((name) => ({
+    cwd,
+    name,
+    optional: false,
+  }));
+
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+
+    if (visited.has(current.name)) {
+      continue;
+    }
+
+    visited.add(current.name);
+
+    const moduleRoot = resolveModuleRoot(
+      current.cwd,
+      current.name,
+      current.optional,
+    );
+
+    if (!moduleRoot) {
+      continue;
+    }
+
+    const pkg = readPackageJson(moduleRoot);
+
+    if (!isPackageCompatible(pkg)) {
+      continue;
+    }
+
+    dependenciesMap.set(current.name, {
+      name: current.name,
+      path: moduleRoot,
+    });
+
+    Object.keys(pkg.dependencies ?? {}).forEach((dependency) => {
+      pending.push({
+        cwd: moduleRoot,
+        name: dependency,
+        optional: false,
+      });
+    });
+
+    Object.keys(pkg.optionalDependencies ?? {}).forEach((dependency) => {
+      pending.push({
+        cwd: moduleRoot,
+        name: dependency,
+        optional: true,
+      });
+    });
+  }
+
+  return [...dependenciesMap.values()];
 }

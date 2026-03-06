@@ -16,7 +16,6 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import setLanguages from 'electron-packager-languages';
 import { rimraf, rimrafSync } from 'rimraf';
 
-import pkg from './package.json';
 import { getExternalPkgs } from './scripts/getExternalPkgs';
 import {
   getModuleRoot,
@@ -24,18 +23,34 @@ import {
   hooks,
 } from '@common/electron-build';
 
-const keepModules = new Set([
+const projectRoot = path.resolve(__dirname, '.');
+const rootModules = new Set<string>([
   ...getExternalPkgs(),
-  '@computer-use/mac-screen-capture-permissions',
+  ...(process.platform === 'darwin'
+    ? ['@computer-use/mac-screen-capture-permissions']
+    : []),
 ]);
-const needSubDependencies = ['@computer-use/node-mac-permissions', 'sharp'];
-const ignorePattern = new RegExp(
-  `^/node_modules/(?!${[...keepModules].join('|')})`,
+const keepModules = new Set<string>(
+  getExternalPkgsDependencies([...rootModules], projectRoot).map(
+    ({ name }) => name,
+  ),
 );
-const unpack = `**/node_modules/{@img,${[...keepModules].join(',')}}/**/*`;
+const unpackScopes = new Set<string>(
+  [...keepModules]
+    .filter((item) => item.startsWith('@'))
+    .map((item) => item.split('/')[0]!),
+);
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ignorePattern = new RegExp(
+  `^/node_modules/(?!${[...keepModules].map(escapeRegExp).join('|')})`,
+);
+const unpack = `**/node_modules/{${[
+  ...unpackScopes,
+  ...keepModules,
+].join(',')}}/**/*`;
 
-console.log('keepModules', Object.keys(pkg.dependencies));
-console.log('needSubDependencies', needSubDependencies);
+console.log('keepModules', [...keepModules.values()]);
 const keepLanguages = new Set(['en', 'en_GB', 'en-US', 'en_US']);
 const noopAfterCopy = (
   _buildPath,
@@ -93,8 +108,6 @@ async function cleanSources(
     )),
   ]);
 
-  const projectRoot = path.resolve(__dirname, '.');
-
   await Promise.all(
     Array.from(keepModules.values()).map((item) => {
       // Check is exist
@@ -116,31 +129,6 @@ async function cleanSources(
         return;
       }
 
-      return;
-    }),
-  );
-
-  const subDependencies = await getExternalPkgsDependencies(
-    needSubDependencies,
-    projectRoot,
-  );
-  await Promise.all(
-    Array.from(subDependencies.values()).map((subDependency) => {
-      if (
-        fs.existsSync(path.join(buildPath, 'node_modules', subDependency.name))
-      ) {
-        return;
-      }
-
-      if (fs.existsSync(subDependency.path)) {
-        return cp(
-          subDependency.path,
-          path.join(buildPath, 'node_modules', subDependency.name),
-          {
-            recursive: true,
-          },
-        );
-      }
       return;
     }),
   );
