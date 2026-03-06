@@ -17,7 +17,6 @@ import {
   TooltipTrigger,
 } from '@renderer/components/ui/tooltip';
 import { Button } from '@renderer/components/ui/button';
-// import { useScreenRecord } from '@renderer/hooks/useScreenRecord';
 import { api } from '@renderer/api';
 
 import { Play, Send, Square, Loader2, Mic, MicOff } from 'lucide-react';

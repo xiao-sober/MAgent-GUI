@@ -114,7 +114,7 @@ MAGENT Desktop 需要一个可访问的 VLM（Vision-Language Model）推理端�
 
 ## 目录结构（精确到关键目录/文件）
 
-下面以“能跑 MAGENT Desktop 的最小核心”为主线来解释。其余如 `multimodal/`、`infra/` 等属于上游仓库遗留/扩展模块，不影响 desktop 主流程。
+下面以“能跑 MAGENT Desktop 的最小核心”为主线来解释，重点聚焦当前保留的 desktop 运行链路。
 
 ### 顶层目录
 
@@ -126,11 +126,7 @@ UI-desktop/
 ├─ docs/                    # 本项目文档（quick-start/setting/preset/sdk 等）
 ├─ scripts/                 # 仓库脚本（发布/工具等）
 ├─ patches/                 # pnpm patch-package 补丁（如有）
-├─ examples/                # 示例（不影响 desktop 运行）
-├─ images/                  # 文档/站点可能用到的资源
-├─ multimodal/              # 上游多模态相关工程（非 desktop 必需）
-├─ infra/                   # 基础设施/工具链（非 desktop 必需）
-├─ rfcs/                    # 设计提案（非 desktop 必需）
+├─ examples/                # 示例 preset
 ├─ pnpm-workspace.yaml      # Workspace 定义（本分支只纳入 backend/frontend/packages）
 ├─ turbo.json               # Turbo 任务编排（`pnpm dev:magent` 入口）
 └─ package.json             # 根脚本（`dev:magent` 等）
@@ -174,14 +170,12 @@ UI-desktop/
 - `frontend/src/pages/`：页面级路由  
   - `home/`：选择 Operator/进入会话  
   - `local/`：本地运行页（消息流、截图、控制按钮、历史会话等）  
-  - `settings/`：设置页（VLM、Preset、通用设置等）
 - `frontend/src/components/`：组件库  
-  - `ChatInput/`：输入框、Operator 选择、VLM 提示等  
-  - `RunMessages/`：消息流渲染、分享、清空历史等  
+  - `ChatInput/`：输入框、运行控制、语音输入等
   - `ImageGallery/`：截图画廊  
   - `Settings/`：设置面板与分类项  
   - `SideBar/`：侧边栏、历史会话、分享入口
-- `frontend/src/hooks/`：与 IPC/Store/权限/录屏等相关的 hooks  
+- `frontend/src/hooks/`：与 IPC/Store/权限等相关的 hooks
   - `useStore.ts`：订阅主进程 Zustand Store（通过 `window.zustandBridge`）  
   - `useRunAgent.ts`：触发 run/stop 的封装  
   - `usePermissions.ts`：权限拉取与缓存
