@@ -1,0 +1,16 @@
+{
+  "extends": ["@electron-toolkit/tsconfig/tsconfig.web.json", "./tsconfig.base.json"],
+  "include": [
+    "../frontend/src/typings/*.d.ts",
+    "../frontend/src/**/*",
+    "../frontend/src/**/*.tsx",
+    "src/main/store/types.ts",
+    "src/main/shared/**/*.ts",
+    "src/main/ipcRoutes/index.ts",
+    "src/preload/*.d.ts"
+  ],
+  "compilerOptions": {
+    "composite": true,
+    "jsx": "react-jsx"
+  }
+}

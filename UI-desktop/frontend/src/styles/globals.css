@@ -1,0 +1,528 @@
+/**
+ * Copyright (c) 2025 Bytedance, Inc. and its affiliates.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+  --font-display: ui-serif, 'Songti SC', 'STSong', 'SimSun', serif;
+
+  --magent-bg: #eef3fb;
+  --magent-surface: rgba(255, 255, 255, 0.82);
+  --magent-surface-strong: rgba(245, 249, 255, 0.92);
+  --magent-text: #0c1b33;
+  --magent-muted: #5b6f8c;
+  --magent-border: rgba(20, 43, 78, 0.12);
+  --magent-accent: #2b7de9;
+  --magent-accent-strong: #1b5dbf;
+  --magent-accent-soft: rgba(43, 125, 233, 0.16);
+  --magent-accent-ghost: rgba(43, 125, 233, 0.08);
+  --magent-gold: #c19a55;
+  --magent-gold-soft: rgba(193, 154, 85, 0.18);
+  --magent-grid-color: rgba(43, 125, 233, 0.06);
+  --magent-grid-size: 56px;
+  --magent-grid: linear-gradient(
+      to right,
+      var(--magent-grid-color) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      var(--magent-grid-color) 1px,
+      transparent 1px
+    );
+  --magent-accent-gold: linear-gradient(
+    90deg,
+    rgba(43, 125, 233, 0.9),
+    rgba(193, 154, 85, 0.85),
+    transparent
+  );
+  --magent-accent-line: linear-gradient(
+    90deg,
+    rgba(43, 125, 233, 0.55),
+    rgba(43, 125, 233, 0.12),
+    transparent
+  );
+
+  --shadow-soft: 0 12px 30px rgba(20, 43, 78, 0.08);
+  --shadow-glow: 0 0 24px rgba(43, 125, 233, 0.25);
+  --shadow-elevated: 0 18px 45px rgba(20, 43, 78, 0.14);
+
+  --magent-app-bg: radial-gradient(
+      circle at top,
+      rgba(86, 154, 233, 0.22),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 15% 20%,
+      rgba(193, 154, 85, 0.08),
+      transparent 45%
+    ),
+    linear-gradient(135deg, rgba(227, 238, 255, 0.8), rgba(243, 248, 255, 0.95));
+  --magent-app-overlay-top: radial-gradient(
+      circle at 20% 30%,
+      rgba(43, 125, 233, 0.12),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 70% 20%,
+      rgba(109, 171, 242, 0.18),
+      transparent 55%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.35) 0px,
+      rgba(255, 255, 255, 0.35) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+  --magent-app-overlay-bottom: radial-gradient(
+      circle at 30% 70%,
+      rgba(193, 154, 85, 0.12),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 70% 60%,
+      rgba(43, 125, 233, 0.08),
+      transparent 50%
+    );
+  --magent-card-bg: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(237, 244, 255, 0.92)
+  );
+  --magent-sidebar-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.75),
+    rgba(255, 255, 255, 0.55)
+  );
+
+  --background: var(--magent-bg);
+  --foreground: var(--magent-text);
+  --card: var(--magent-surface);
+  --card-foreground: var(--magent-text);
+  --popover: var(--magent-surface-strong);
+  --popover-foreground: var(--magent-text);
+  --primary: var(--magent-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--magent-surface-strong);
+  --secondary-foreground: var(--magent-text);
+  --muted: rgba(43, 125, 233, 0.06);
+  --muted-foreground: var(--magent-muted);
+  --accent: var(--magent-accent-ghost);
+  --accent-foreground: var(--magent-accent-strong);
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --border: var(--magent-border);
+  --input: var(--magent-border);
+  --ring: var(--magent-accent);
+  --radius: 1.25rem;
+  --sidebar: rgba(255, 255, 255, 0.72);
+  --sidebar-foreground: var(--magent-text);
+  --sidebar-primary: var(--magent-accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--magent-accent-ghost);
+  --sidebar-accent-foreground: var(--magent-text);
+  --sidebar-border: var(--magent-border);
+  --sidebar-ring: var(--magent-accent);
+
+  --scrollbar-background-color: rgba(20, 43, 78, 0.06);
+  --scrollbar-foreground-color: rgba(20, 43, 78, 0.22);
+}
+
+.dark {
+  --magent-bg: #0b1220;
+  --magent-surface: rgba(18, 30, 48, 0.92);
+  --magent-surface-strong: rgba(22, 35, 58, 0.96);
+  --magent-text: #e6efff;
+  --magent-muted: rgba(214, 229, 255, 0.7);
+  --magent-border: rgba(214, 229, 255, 0.12);
+  --magent-accent: #5cb0ff;
+  --magent-accent-strong: #2d7be5;
+  --magent-accent-soft: rgba(92, 176, 255, 0.18);
+  --magent-accent-ghost: rgba(92, 176, 255, 0.1);
+  --magent-grid-color: rgba(92, 176, 255, 0.08);
+  --magent-grid-size: 64px;
+  --magent-accent-gold: linear-gradient(
+    90deg,
+    rgba(92, 176, 255, 0.85),
+    rgba(193, 154, 85, 0.7),
+    transparent
+  );
+  --magent-accent-line: linear-gradient(
+    90deg,
+    rgba(92, 176, 255, 0.5),
+    rgba(92, 176, 255, 0.12),
+    transparent
+  );
+
+  --shadow-soft: 0 12px 30px rgba(0, 0, 0, 0.35);
+  --shadow-glow: 0 0 24px rgba(92, 176, 255, 0.25);
+  --shadow-elevated: 0 18px 45px rgba(0, 0, 0, 0.45);
+
+  --magent-app-bg: radial-gradient(
+      circle at top,
+      rgba(54, 116, 187, 0.25),
+      transparent 60%
+    ),
+    linear-gradient(135deg, rgba(8, 14, 26, 0.95), rgba(11, 18, 32, 0.98));
+  --magent-app-overlay-top: radial-gradient(
+      circle at 20% 30%,
+      rgba(92, 176, 255, 0.14),
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 70% 20%,
+      rgba(109, 171, 242, 0.1),
+      transparent 60%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+  --magent-app-overlay-bottom: radial-gradient(
+      circle at 30% 70%,
+      rgba(193, 154, 85, 0.1),
+      transparent 60%
+    ),
+    radial-gradient(
+      circle at 70% 60%,
+      rgba(92, 176, 255, 0.08),
+      transparent 55%
+    );
+  --magent-card-bg: linear-gradient(
+    160deg,
+    rgba(17, 28, 48, 0.92),
+    rgba(13, 22, 38, 0.96)
+  );
+  --magent-sidebar-bg: linear-gradient(
+    180deg,
+    rgba(16, 27, 45, 0.9),
+    rgba(12, 20, 36, 0.7)
+  );
+
+  --background: var(--magent-bg);
+  --foreground: var(--magent-text);
+  --card: var(--magent-surface);
+  --card-foreground: var(--magent-text);
+  --popover: var(--magent-surface-strong);
+  --popover-foreground: var(--magent-text);
+  --primary: var(--magent-accent);
+  --primary-foreground: #0b1220;
+  --secondary: rgba(92, 176, 255, 0.12);
+  --secondary-foreground: var(--magent-text);
+  --muted: rgba(92, 176, 255, 0.1);
+  --muted-foreground: var(--magent-muted);
+  --accent: var(--magent-accent-ghost);
+  --accent-foreground: var(--magent-text);
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+  --border: var(--magent-border);
+  --input: var(--magent-border);
+  --ring: var(--magent-accent);
+  --sidebar: rgba(16, 27, 45, 0.88);
+  --sidebar-foreground: var(--magent-text);
+  --sidebar-primary: var(--magent-accent);
+  --sidebar-primary-foreground: #0b1220;
+  --sidebar-accent: rgba(92, 176, 255, 0.12);
+  --sidebar-accent-foreground: var(--magent-text);
+  --sidebar-border: var(--magent-border);
+  --sidebar-ring: var(--magent-accent);
+
+  --scrollbar-background-color: rgba(214, 229, 255, 0.06);
+  --scrollbar-foreground-color: rgba(214, 229, 255, 0.22);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-body);
+    letter-spacing: 0.01em;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+
+.magent-app-bg {
+  background: var(--magent-app-bg);
+}
+
+#root {
+  min-height: 100svh;
+  background-image: var(--magent-app-bg), var(--magent-grid);
+  background-size: 100% 100%, var(--magent-grid-size) var(--magent-grid-size);
+  background-position: 0 0, 0 0;
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+}
+
+#root::before,
+#root::after {
+  content: '';
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#root::before {
+  inset: -20% -10% auto -10%;
+  height: 60vh;
+  opacity: 0.55;
+  background: var(--magent-app-overlay-top);
+}
+
+#root::after {
+  inset: auto -10% -25% -10%;
+  height: 55vh;
+  background: var(--magent-app-overlay-bottom);
+}
+
+#root > * {
+  position: relative;
+  z-index: 1;
+}
+
+.magent-glass {
+  background: var(--magent-card-bg);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--magent-border);
+  transition: box-shadow 0.3s ease, transform 0.3s ease, border-color 0.3s ease;
+}
+
+.magent-glass:hover {
+  box-shadow: var(--shadow-elevated);
+  border-color: rgba(43, 125, 233, 0.25);
+  transform: translateY(-1px);
+}
+
+.magent-sidebar-glass {
+  background: var(--magent-sidebar-bg);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+  border-right: 1px solid var(--magent-border);
+}
+
+.magent-panel {
+  background: var(--magent-card-bg);
+  border: 1px solid var(--magent-border);
+  border-radius: calc(var(--radius) + 0.5rem);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(16px);
+}
+
+.magent-rail {
+  position: relative;
+  background: var(--magent-sidebar-bg);
+  border: 1px solid var(--magent-border);
+  border-radius: calc(var(--radius) + 0.35rem);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
+.magent-rail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(43, 125, 233, 0.08),
+    transparent 55%
+  );
+  pointer-events: none;
+}
+
+.magent-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.18em;
+  position: relative;
+  padding-bottom: 0.75rem;
+}
+
+.magent-title::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 160px;
+  height: 2px;
+  background: var(--magent-accent-gold);
+}
+
+.magent-section {
+  position: relative;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--magent-border);
+}
+
+.magent-section::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 64px;
+  height: 2px;
+  background: var(--magent-accent-line);
+}
+
+.magent-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--magent-muted);
+}
+
+.magent-divider {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(43, 125, 233, 0.3),
+    rgba(193, 154, 85, 0.2),
+    transparent
+  );
+}
+
+.medium-zoom-overlay,
+.medium-zoom-image--opened {
+  z-index: 11;
+}
+
+[role=button],
+button {
+  cursor: pointer
+}
+
+body {
+  background-color: transparent !important;
+}
+
+@layer components {
+  [data-slot='tabs-list'] {
+    background: rgba(43, 125, 233, 0.08);
+    border: 1px solid var(--magent-border);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(10px);
+  }
+
+  [data-slot='tabs-list'].magent-tabs-rail {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  [data-slot='tabs-list'].magent-tabs-rail [data-slot='tabs-trigger'] {
+    background: transparent;
+  }
+
+  .dark [data-slot='tabs-list'] {
+    background: rgba(92, 176, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  [data-slot='tabs-trigger'] {
+    color: var(--magent-muted);
+  }
+
+  [data-slot='tabs-trigger'][data-state='active'] {
+    background: var(--magent-surface-strong);
+    color: var(--magent-text);
+    border-color: rgba(43, 125, 233, 0.3);
+    box-shadow: var(--shadow-soft);
+  }
+
+  [data-sidebar='menu-button'] {
+    border: 1px solid transparent;
+    background: transparent;
+    transition: background 0.25s ease, border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  [data-sidebar='menu-button']:hover {
+    background: var(--magent-accent-ghost);
+    border-color: rgba(43, 125, 233, 0.25);
+  }
+
+  [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(
+      120deg,
+      rgba(43, 125, 233, 0.16),
+      rgba(255, 255, 255, 0.7)
+    );
+    border-color: rgba(43, 125, 233, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+      var(--shadow-soft);
+  }
+
+  .dark [data-sidebar='menu-button'][data-active='true'] {
+    background: linear-gradient(
+      120deg,
+      rgba(92, 176, 255, 0.2),
+      rgba(12, 20, 36, 0.6)
+    );
+    box-shadow: inset 0 0 0 1px rgba(92, 176, 255, 0.25),
+      var(--shadow-soft);
+  }
+
+  [data-sidebar='group-label'] {
+    font-family: var(--font-display);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+}

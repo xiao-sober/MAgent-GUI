@@ -1,0 +1,11 @@
+packages:
+  - 'backend'
+  - 'frontend'
+  - 'packages/ui-tars/**'
+  - 'packages/agent-infra/**'
+  - '!packages/agent-infra/mcp-benchmark/**'
+  - '!packages/agent-infra/mcp-client/**'
+  - '!packages/agent-infra/mcp-servers/**'
+  - '!packages/agent-infra/create-new-mcp/template-*'
+  - 'packages/common/*'
+  - '!packages/ui-tars/visualizer'
