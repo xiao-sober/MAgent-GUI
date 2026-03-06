@@ -36,10 +36,10 @@ vi.mock('@main/logger');
       vi.clearAllMocks();
     });
 
-    it('should return true for both permissions in E2E test environment', () => {
+    it('should return true for both permissions in E2E test environment', async () => {
       vi.mocked(env).isE2eTest = true;
 
-      const result = ensurePermissions();
+      const result = await ensurePermissions();
 
       expect(result).toEqual({
         screenCapture: true,
@@ -47,7 +47,7 @@ vi.mock('@main/logger');
       });
     });
 
-    it('should handle when screen capture permission is granted', () => {
+    it('should handle when screen capture permission is granted', async () => {
       vi.mocked(hasScreenCapturePermission).mockReturnValue(true);
       vi.mocked(permissions.getAuthStatus).mockImplementation((type) => {
         if (type === 'accessibility') return 'denied';
@@ -55,14 +55,14 @@ vi.mock('@main/logger');
         return 'denied';
       });
 
-      const result = ensurePermissions();
+      const result = await ensurePermissions();
 
       expect(result.screenCapture).toBe(true);
       expect(hasPromptedForPermission).toHaveBeenCalled();
       expect(permissions.getAuthStatus).toHaveBeenCalledWith('accessibility');
     });
 
-    it('should request permissions when not granted', () => {
+    it('should request permissions when not granted', async () => {
       vi.mocked(hasScreenCapturePermission).mockReturnValue(false);
       vi.mocked(permissions.getAuthStatus).mockImplementation((type) => {
         if (type === 'accessibility') return 'denied';
@@ -70,7 +70,7 @@ vi.mock('@main/logger');
         return 'denied';
       });
 
-      const result = ensurePermissions();
+      const result = await ensurePermissions();
 
       expect(result.screenCapture).toBe(false);
       expect(result.accessibility).toBe(false);
@@ -79,7 +79,7 @@ vi.mock('@main/logger');
       expect(permissions.askForScreenCaptureAccess).toHaveBeenCalled();
     });
 
-    it('should handle when accessibility permission is granted', () => {
+    it('should handle when accessibility permission is granted', async () => {
       vi.mocked(hasScreenCapturePermission).mockReturnValue(false);
       vi.mocked(permissions.getAuthStatus).mockImplementation((type) => {
         if (type === 'accessibility') return 'authorized';
@@ -87,7 +87,7 @@ vi.mock('@main/logger');
         return 'denied';
       });
 
-      const result = ensurePermissions();
+      const result = await ensurePermissions();
 
       expect(result.accessibility).toBe(true);
       expect(result.screenCapture).toBe(false);
@@ -95,7 +95,7 @@ vi.mock('@main/logger');
       expect(permissions.getAuthStatus).toHaveBeenCalledWith('screen');
     });
 
-    it('should return true when both permissions are already granted', () => {
+    it('should return true when both permissions are already granted', async () => {
       vi.mocked(hasScreenCapturePermission).mockReturnValue(true);
       vi.mocked(permissions.getAuthStatus).mockImplementation((type) => {
         if (type === 'accessibility') return 'authorized';
@@ -103,7 +103,7 @@ vi.mock('@main/logger');
         return 'denied';
       });
 
-      const result = ensurePermissions();
+      const result = await ensurePermissions();
 
       expect(result).toEqual({
         screenCapture: true,

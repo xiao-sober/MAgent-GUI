@@ -2,27 +2,46 @@
  * Copyright (c) 2025 Bytedance, Inc. and its affiliates.
  * SPDX-License-Identifier: Apache-2.0
  */
-import {
-  hasPromptedForPermission,
-  hasScreenCapturePermission,
-  openSystemPreferences,
-} from '@computer-use/mac-screen-capture-permissions';
-import permissions from '@computer-use/node-mac-permissions';
-
 import * as env from '@main/env';
 import { logger } from '@main/logger';
 
 let hasScreenRecordingPermission = false;
 let hasAccessibilityPermission = false;
 
+type ScreenCapturePermissionsModule =
+  typeof import('@computer-use/mac-screen-capture-permissions');
+type NodeMacPermissions = typeof import('@computer-use/node-mac-permissions');
+
 const wrapWithWarning =
-  (message, nativeFunction) =>
-  (...args) => {
+  (
+    message: string,
+    nativeFunction: (...args: unknown[]) => unknown,
+  ) =>
+  (...args: unknown[]) => {
     console.warn(message);
     return nativeFunction(...args);
   };
 
-const askForAccessibility = (nativeFunction, functionName) => {
+const loadMacPermissionModules = async (): Promise<{
+  permissions: NodeMacPermissions;
+  screenCapturePermissions: ScreenCapturePermissionsModule;
+}> => {
+  const [screenCapturePermissions, permissionsModule] = await Promise.all([
+    import('@computer-use/mac-screen-capture-permissions'),
+    import('@computer-use/node-mac-permissions'),
+  ]);
+
+  return {
+    permissions: permissionsModule,
+    screenCapturePermissions,
+  };
+};
+
+const askForAccessibility = (
+  permissions: NodeMacPermissions,
+  nativeFunction: (...args: unknown[]) => unknown,
+  functionName: string,
+): ((...args: unknown[]) => unknown) | undefined => {
   const accessibilityStatus = permissions.getAuthStatus('accessibility');
   logger.info('[accessibilityStatus]', accessibilityStatus);
 
@@ -40,8 +59,15 @@ const askForAccessibility = (nativeFunction, functionName) => {
       nativeFunction,
     );
   }
+
+  return undefined;
 };
-const askForScreenRecording = (nativeFunction, functionName) => {
+
+const askForScreenRecording = (
+  permissions: NodeMacPermissions,
+  nativeFunction: (...args: unknown[]) => unknown,
+  functionName: string,
+): ((...args: unknown[]) => unknown) | undefined => {
   const screenCaptureStatus = permissions.getAuthStatus('screen');
 
   if (screenCaptureStatus === 'authorized') {
@@ -58,31 +84,43 @@ const askForScreenRecording = (nativeFunction, functionName) => {
       nativeFunction,
     );
   }
+
+  return undefined;
 };
 
-export const ensurePermissions = (): {
+export const ensurePermissions = async (): Promise<{
   screenCapture: boolean;
   accessibility: boolean;
-} => {
-  if (env.isE2eTest) {
+}> => {
+  if (env.isE2eTest || process.platform !== 'darwin') {
     return {
       screenCapture: true,
       accessibility: true,
     };
   }
 
-  logger.info('Has asked permissions?', hasPromptedForPermission());
+  const { permissions, screenCapturePermissions } =
+    await loadMacPermissionModules();
 
-  hasScreenRecordingPermission = hasScreenCapturePermission();
+  logger.info(
+    'Has asked permissions?',
+    screenCapturePermissions.hasPromptedForPermission(),
+  );
+
+  hasScreenRecordingPermission =
+    screenCapturePermissions.hasScreenCapturePermission();
   logger.info('Has permissions?', hasScreenRecordingPermission);
-  logger.info('Has asked permissions?', hasPromptedForPermission());
+  logger.info(
+    'Has asked permissions?',
+    screenCapturePermissions.hasPromptedForPermission(),
+  );
 
   if (!hasScreenRecordingPermission) {
-    openSystemPreferences();
+    screenCapturePermissions.openSystemPreferences();
   }
 
-  askForAccessibility(() => {}, 'execute accessibility');
-  askForScreenRecording(() => {}, 'execute screen recording');
+  askForAccessibility(permissions, () => {}, 'execute accessibility');
+  askForScreenRecording(permissions, () => {}, 'execute screen recording');
 
   logger.info(
     '[ensurePermissions] hasScreenRecordingPermission',
