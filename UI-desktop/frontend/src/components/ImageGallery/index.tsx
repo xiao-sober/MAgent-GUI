@@ -6,6 +6,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { MousePointerClick, SkipBack, SkipForward } from 'lucide-react';
 import { Button } from '@renderer/components/ui/button';
 import { Slider } from '@renderer/components/ui/slider';
+import { ScrollArea } from '@renderer/components/ui/scroll-area';
 import { type ConversationWithSoM } from '@main/shared/types';
 import { ActionIconMap } from '@renderer/const/actions';
 import ms from 'ms';
@@ -38,7 +39,7 @@ const ImageGallery: React.FC<ImageGalleryProps> = ({
         if (msg.from === 'human') {
           actions = [
             {
-              action: 'Screenshot',
+              action: '截图',
               type: 'screenshot',
               cost: msg.timing?.cost,
             },
@@ -59,7 +60,7 @@ const ImageGallery: React.FC<ImageGalleryProps> = ({
               }
 
               return {
-                action: 'Action',
+                action: '动作',
                 type: item.action_type,
                 cost: msg.timing?.cost,
                 input,
@@ -110,8 +111,8 @@ const ImageGallery: React.FC<ImageGalleryProps> = ({
 
   if (imageEntries.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        No images to display
+      <div className="flex h-full min-h-[220px] items-center justify-center text-muted-foreground">
+        暂无图片可显示
       </div>
     );
   }
@@ -136,7 +137,7 @@ const ImageGallery: React.FC<ImageGalleryProps> = ({
           return (
             <div
               key={idx}
-              className="flex items-start gap-2 min-w-fit flex-shrink-0"
+              className="flex min-w-fit flex-shrink-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/15 px-3 py-2"
             >
               <div className="text-muted-foreground">
                 <ActionIcon className="w-9 h-9" />
@@ -204,15 +205,17 @@ const ImageGallery: React.FC<ImageGalleryProps> = ({
   };
 
   return (
-    <div className="h-full flex flex-col py-4">
-      <div className="flex overflow-x-scroll gap-2">{renderActions()}</div>
+    <div className="flex h-full min-h-[340px] min-w-0 flex-col gap-4 py-4">
+      <ScrollArea className="w-full">
+        <div className="flex min-w-max gap-2 pb-2">{renderActions()}</div>
+      </ScrollArea>
 
       <SnapshotImage
         src={`data:${mime};base64,${currentEntry.imageData}`}
         alt={`screenshot from message ${currentEntry.originalIndex + 1}`}
       />
 
-      <div className="flex items-center mt-4">{renderSlider()}</div>
+      <div className="mt-auto flex items-center gap-2">{renderSlider()}</div>
     </div>
   );
 };

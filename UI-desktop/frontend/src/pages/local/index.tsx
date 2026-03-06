@@ -38,6 +38,12 @@ import {
 } from '../../components/Settings/local';
 import { sleep } from '@ui-tars/shared/utils';
 import { Operator } from '@main/store/types';
+import {
+  findBestImageMessageIndex,
+  findMatchedMessageIndex,
+  findRunStartIndex,
+} from '@renderer/utils/replayFocus';
+import { cn } from '@renderer/utils';
 
 const getFinishedContent = (predictionParsed?: PredictionParsed[]) =>
   predictionParsed?.find(
@@ -47,16 +53,34 @@ const getFinishedContent = (predictionParsed?: PredictionParsed[]) =>
       step.action_inputs.content.trim() !== '',
   )?.action_inputs?.content as string | undefined;
 
+type ReplayRun = NonNullable<
+  Awaited<ReturnType<typeof api.recordsGetKnowledgeBaseRun>>
+>;
+
 const LocalOperator = () => {
-  const state = useLocation().state as RouterState;
+  const locationState = useLocation().state as RouterState | null;
+  const state =
+    locationState ||
+    ({
+      operator: Operator.LocalComputer,
+      sessionId: '',
+      from: 'history',
+    } satisfies RouterState);
   const navigate = useNavigate();
   const { setOpen } = useSidebar();
 
   const { status, messages = [], thinking, errorMsg } = useStore();
   const containerRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const suggestions: string[] = [];
   const [selectImg, setSelectImg] = useState<number | undefined>(undefined);
   const [initId, setInitId] = useState('');
+  const [focusedRun, setFocusedRun] = useState<ReplayRun | null>(null);
+  const [focusedMessageIndex, setFocusedMessageIndex] = useState<
+    number | undefined
+  >(undefined);
+  const [focusNotice, setFocusNotice] = useState<string | null>(null);
+  const [resolvedFocusKey, setResolvedFocusKey] = useState('');
   const {
     currentSessionId,
     setActiveSession,
@@ -69,6 +93,7 @@ const LocalOperator = () => {
   );
   const [isNavDialogOpen, setNavDialogOpen] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
+  const focusTargetKey = `${state.sessionId}:${state.focusRunId || ''}:${state.focusStepSeq || ''}`;
 
   useEffect(() => {
     const update = async () => {
@@ -123,6 +148,107 @@ const LocalOperator = () => {
       containerRef.current?.scrollIntoView(false);
     }, 100);
   }, [messages, thinking, errorMsg]);
+
+  useEffect(() => {
+    setFocusedRun(null);
+    setFocusedMessageIndex(undefined);
+    setFocusNotice(null);
+    setResolvedFocusKey('');
+
+    if (!state.focusRunId) {
+      return;
+    }
+
+    let cancelled = false;
+    void api
+      .recordsGetKnowledgeBaseRun({ runId: state.focusRunId })
+      .then((run) => {
+        if (cancelled) return;
+        setFocusedRun(run ?? null);
+        if (!run) {
+          setFocusNotice('Opened session, but the matched KB run is unavailable.');
+        }
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error('recordsGetKnowledgeBaseRun failed', error);
+        setFocusNotice('Opened session, but the matched KB run could not be loaded.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [state.focusRunId, state.sessionId]);
+
+  useEffect(() => {
+    if (!state.focusRunId || !focusedRun) {
+      return;
+    }
+    if (!chatMessages.length) {
+      return;
+    }
+    if (currentSessionId !== state.sessionId) {
+      return;
+    }
+    if (resolvedFocusKey === focusTargetKey) {
+      return;
+    }
+
+    const runStartIndex = findRunStartIndex(chatMessages, focusedRun.conversations);
+    if (runStartIndex == null) {
+      setFocusNotice(
+        'Opened session, but the exact KB step could not be positioned in the merged history.',
+      );
+      setResolvedFocusKey(focusTargetKey);
+      return;
+    }
+
+    const runMessageIndex =
+      findMatchedMessageIndex(focusedRun.conversations, state.focusStepSeq) ?? 0;
+    const globalMessageIndex = runStartIndex + runMessageIndex;
+    const bestImageIndex = findBestImageMessageIndex(
+      chatMessages,
+      globalMessageIndex,
+    );
+
+    setFocusedMessageIndex(globalMessageIndex);
+    setSelectImg(bestImageIndex);
+    setFocusNotice(
+      `Focused from KB result: run #${focusedRun.runSeq}, step ${state.focusStepSeq ?? 1}.`,
+    );
+    setResolvedFocusKey(focusTargetKey);
+  }, [
+    chatMessages,
+    currentSessionId,
+    focusTargetKey,
+    focusedRun,
+    resolvedFocusKey,
+    state.focusRunId,
+    state.focusStepSeq,
+    state.sessionId,
+  ]);
+
+  useEffect(() => {
+    if (focusedMessageIndex == null) {
+      return;
+    }
+
+    const target = messageRefs.current[focusedMessageIndex];
+    if (!target) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      target.scrollIntoView({
+        block: 'center',
+        behavior: 'smooth',
+      });
+    }, 120);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [focusedMessageIndex, chatMessages.length]);
 
   const handleSelect = async (suggestion: string) => {
     await api.setInstructions({ instructions: suggestion });
@@ -217,27 +343,37 @@ const LocalOperator = () => {
     return (
       <ScrollArea className="h-full px-4">
         <div ref={containerRef}>
+          {focusNotice ? (
+            <div className="mx-1 mb-4 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+              {focusNotice}
+            </div>
+          ) : null}
+
           {!chatMessages?.length && suggestions?.length > 0 && (
             <Prompts suggestions={suggestions} onSelect={handleSelect} />
           )}
 
           {chatMessages?.map((message, idx) => {
-            if (message?.from === 'human') {
-              if (message?.value === IMAGE_PLACEHOLDER) {
-                // screen shot
-                return (
-                  <ScreenshotMessage
-                    key={`message-${idx}`}
-                    onClick={() => handleImageSelect(idx)}
-                  />
-                );
-              }
+            const isFocused = idx === focusedMessageIndex;
 
+            if (message?.from === 'human') {
               return (
-                <HumanTextMessage
+                <div
                   key={`message-${idx}`}
-                  text={message?.value}
-                />
+                  ref={(node) => {
+                    messageRefs.current[idx] = node;
+                  }}
+                  className={cn(
+                    'rounded-xl border border-transparent px-2 py-1 transition-colors',
+                    isFocused && 'border-primary/50 bg-primary/5',
+                  )}
+                >
+                  {message?.value === IMAGE_PLACEHOLDER ? (
+                    <ScreenshotMessage onClick={() => handleImageSelect(idx)} />
+                  ) : (
+                    <HumanTextMessage text={message?.value} />
+                  )}
+                </div>
               );
             }
 
@@ -253,7 +389,16 @@ const LocalOperator = () => {
                 : '');
 
             return (
-              <div key={idx}>
+              <div
+                key={idx}
+                ref={(node) => {
+                  messageRefs.current[idx] = node;
+                }}
+                className={cn(
+                  'rounded-xl border border-transparent px-2 py-1 transition-colors',
+                  isFocused && 'border-primary/50 bg-primary/5',
+                )}
+              >
                 {predictionParsed?.length ? (
                   <ThoughtChain
                     steps={predictionParsed}

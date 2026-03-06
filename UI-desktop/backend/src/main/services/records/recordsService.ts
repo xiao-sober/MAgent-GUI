@@ -33,6 +33,76 @@ type RecordsMysqlStatus = {
   database?: string;
 };
 
+export type RecordsSessionItem = {
+  id: string;
+  name: string;
+  meta: Record<string, unknown>;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type RecordsKnowledgeBaseConversation = {
+  seqInRun: number;
+  role: 'human' | 'gpt';
+  valueText: string;
+  valueIsImage: boolean;
+  timing: {
+    start: number;
+    end: number;
+    cost: number;
+  } | null;
+  screenshotContext: Record<string, unknown> | null;
+  screenshotMime: string | null;
+  screenshotRelPath: string | null;
+  somRelPath: string | null;
+  predictionParsed: PredictionParsed[] | null;
+  createdAtMs: number;
+};
+
+export type RecordsKnowledgeBaseStep = {
+  docId: string;
+  sessionId: string;
+  runId: string;
+  stepSeq: number;
+  runStartedAtMs: number;
+  operator: string;
+  instructionText: string;
+  assistantSummary: string;
+  actions: PredictionParsed[];
+  beforeImageRelPath: string | null;
+  beforeImageMime: string | null;
+  somRelPath: string | null;
+  screenshotContext: Record<string, unknown> | null;
+  timing: {
+    start: number;
+    end: number;
+    cost: number;
+  } | null;
+  createdAtMs: number;
+};
+
+export type RecordsKnowledgeBaseRun = {
+  sessionId: string;
+  runId: string;
+  runSeq: number;
+  source: 'live' | 'idb';
+  sourceKey: string;
+  instructionText: string;
+  operator: string;
+  status: string;
+  startedAtMs: number;
+  endedAtMs: number | null;
+  conversations: RecordsKnowledgeBaseConversation[];
+  steps: RecordsKnowledgeBaseStep[];
+};
+
+export type RecordsKnowledgeBaseRunReplay = Omit<
+  RecordsKnowledgeBaseRun,
+  'conversations'
+> & {
+  conversations: ConversationWithSoM[];
+};
+
 export type RecordsStatus = {
   enabled: boolean;
   schemaReady: boolean;
@@ -105,6 +175,25 @@ function clampVarcharNullable(
 ): string | null {
   if (value == null) return null;
   return clampVarchar(value, maxChars);
+}
+
+function parseJsonValue<T>(value: unknown): T | null {
+  if (value == null) return null;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof value === 'object') {
+    return value as T;
+  }
+  return null;
+}
+
+function safePathPart(input: string): string {
+  return input.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').slice(0, 128);
 }
 
 function sanitizeRawConversation(conv: ConversationWithSoM): unknown {
@@ -272,6 +361,62 @@ export class RecordsService {
         updatedAtMs,
       ],
     );
+  }
+
+  private mapSessionRow(
+    row:
+      | {
+          session_id?: string;
+          name?: string;
+          meta_json?: unknown;
+          created_at_ms?: number;
+          updated_at_ms?: number;
+        }
+      | undefined,
+  ): RecordsSessionItem | null {
+    if (!row?.session_id) return null;
+
+    return {
+      id: row.session_id,
+      name: String(row.name ?? ''),
+      meta:
+        parseJsonValue<Record<string, unknown>>(row.meta_json) ||
+        Object.create(null),
+      createdAt: Number(row.created_at_ms ?? Date.now()),
+      updatedAt: Number(row.updated_at_ms ?? Date.now()),
+    };
+  }
+
+  private async getSessionById(sessionId: string): Promise<RecordsSessionItem | null> {
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `
+      SELECT session_id, name, meta_json, created_at_ms, updated_at_ms
+      FROM magent_session
+      WHERE session_id = ?
+      LIMIT 1
+      `,
+      [sessionId],
+    );
+
+    return this.mapSessionRow(rows?.[0] as any);
+  }
+
+  private async readArtifactBase64(relPath: string): Promise<string | null> {
+    if (!this.artifactRoot) return null;
+
+    const absPath = toAbsoluteArtifactPath(this.artifactRoot, relPath);
+    try {
+      const buffer = await fs.readFile(absPath);
+      return buffer.toString('base64');
+    } catch (error) {
+      logger.warn('[records] readArtifactBase64 failed', {
+        relPath,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
   }
 
   private async getRunByIdentity(
@@ -848,6 +993,719 @@ export class RecordsService {
         conv,
       });
     });
+  }
+
+  public async listSessions(): Promise<RecordsSessionItem[]> {
+    if (!this.isEnabled) return [];
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      `
+      SELECT session_id, name, meta_json, created_at_ms, updated_at_ms
+      FROM magent_session
+      ORDER BY updated_at_ms DESC, created_at_ms DESC
+      `,
+    );
+
+    return (rows || [])
+      .map((row) => this.mapSessionRow(row as any))
+      .filter((row): row is RecordsSessionItem => !!row);
+  }
+
+  public async getSession(sessionId: string): Promise<RecordsSessionItem | null> {
+    if (!this.isEnabled) return null;
+    return await this.getSessionById(sessionId);
+  }
+
+  public async upsertSessionRecord(input: UpsertSessionInput) {
+    if (!this.isEnabled) return null;
+
+    await this.upsertSession(input);
+    return await this.getSessionById(input.sessionId);
+  }
+
+  public async clearSessionRuns(sessionId: string): Promise<boolean> {
+    if (!this.isEnabled) return false;
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    const session = await this.getSessionById(sessionId);
+    if (!session) return false;
+
+    await this.flush();
+
+    await this.pool.query('DELETE FROM magent_run WHERE session_id = ?', [sessionId]);
+    await this.pool.query(
+      'UPDATE magent_session SET updated_at_ms = ? WHERE session_id = ?',
+      [Date.now(), sessionId],
+    );
+
+    if (this.artifactRoot) {
+      const sessionDir = path.join(
+        this.artifactRoot,
+        'sessions',
+        safePathPart(sessionId),
+      );
+      await fs.rm(sessionDir, { recursive: true, force: true }).catch((error) => {
+        logger.warn('[records] clearSessionRuns cleanup failed', {
+          sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }
+
+    return true;
+  }
+
+  public async deleteSessionRecord(sessionId: string): Promise<boolean> {
+    if (!this.isEnabled) return false;
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    const session = await this.getSessionById(sessionId);
+    if (!session) return false;
+
+    await this.flush();
+
+    const [result] = await this.pool.query<any>(
+      'DELETE FROM magent_session WHERE session_id = ?',
+      [sessionId],
+    );
+
+    if (this.artifactRoot) {
+      const sessionDir = path.join(
+        this.artifactRoot,
+        'sessions',
+        safePathPart(sessionId),
+      );
+      await fs.rm(sessionDir, { recursive: true, force: true }).catch((error) => {
+        logger.warn('[records] deleteSessionRecord cleanup failed', {
+          sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }
+
+    return Number(result?.affectedRows || 0) > 0;
+  }
+
+  public async getSessionMessages(
+    sessionId: string,
+  ): Promise<ConversationWithSoM[] | null> {
+    if (!this.isEnabled) return null;
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    const session = await this.getSessionById(sessionId);
+    if (!session) return null;
+
+    type MessageRow = RowDataPacket & {
+      message_id: number;
+      seq_in_run: number;
+      role: 'human' | 'gpt';
+      value_text: string;
+      timing_start_ms: number | null;
+      timing_end_ms: number | null;
+      timing_cost_ms: number | null;
+      screenshot_context_json: unknown;
+      raw_json: unknown;
+      screenshot_rel_path: string | null;
+      screenshot_mime: string | null;
+      screenshot_width: number | null;
+      screenshot_height: number | null;
+      screenshot_scale_factor: number | null;
+      som_rel_path: string | null;
+      som_mime: string | null;
+    };
+
+    type ActionRow = RowDataPacket & {
+      message_id: number;
+      step_index: number;
+      action_type: string;
+      thought: string | null;
+      reflection: string | null;
+      action_inputs_json: unknown;
+      content_text: string | null;
+      start_box: string | null;
+      end_box: string | null;
+      key_str: string | null;
+      direction: string | null;
+    };
+
+    const [[messageRows], [actionRows]] = await Promise.all([
+      this.pool.query<MessageRow[]>(
+        `
+        SELECT
+          m.message_id,
+          m.seq_in_run,
+          m.role,
+          m.value_text,
+          m.timing_start_ms,
+          m.timing_end_ms,
+          m.timing_cost_ms,
+          m.screenshot_context_json,
+          m.raw_json,
+          screenshot.rel_path AS screenshot_rel_path,
+          screenshot.mime AS screenshot_mime,
+          screenshot.width AS screenshot_width,
+          screenshot.height AS screenshot_height,
+          screenshot.scale_factor AS screenshot_scale_factor,
+          som.rel_path AS som_rel_path,
+          som.mime AS som_mime
+        FROM magent_message m
+        INNER JOIN magent_run r ON r.run_id = m.run_id
+        LEFT JOIN magent_artifact screenshot
+          ON screenshot.artifact_id = m.screenshot_artifact_id
+        LEFT JOIN magent_artifact som
+          ON som.artifact_id = m.som_artifact_id
+        WHERE r.session_id = ?
+        ORDER BY r.run_seq ASC, m.seq_in_run ASC
+        `,
+        [sessionId],
+      ),
+      this.pool.query<ActionRow[]>(
+        `
+        SELECT
+          a.message_id,
+          a.step_index,
+          a.action_type,
+          a.thought,
+          a.reflection,
+          a.action_inputs_json,
+          a.content_text,
+          a.start_box,
+          a.end_box,
+          a.key_str,
+          a.direction
+        FROM magent_action a
+        INNER JOIN magent_message m ON m.message_id = a.message_id
+        INNER JOIN magent_run r ON r.run_id = m.run_id
+        WHERE r.session_id = ?
+        ORDER BY m.run_id ASC, m.seq_in_run ASC, a.step_index ASC
+        `,
+        [sessionId],
+      ),
+    ]);
+
+    if (!messageRows?.length) {
+      return [];
+    }
+
+    const actionsByMessageId = new Map<number, PredictionParsed[]>();
+    for (const row of actionRows || []) {
+      const actionInputs =
+        parseJsonValue<Record<string, unknown>>(row.action_inputs_json) || {};
+
+      if (actionInputs.content == null && row.content_text != null) {
+        actionInputs.content = row.content_text;
+      }
+      if (actionInputs.start_box == null && row.start_box != null) {
+        actionInputs.start_box = row.start_box;
+      }
+      if (actionInputs.end_box == null && row.end_box != null) {
+        actionInputs.end_box = row.end_box;
+      }
+      if (actionInputs.key == null && row.key_str != null) {
+        actionInputs.key = row.key_str;
+      }
+      if (actionInputs.direction == null && row.direction != null) {
+        actionInputs.direction = row.direction;
+      }
+
+      const current = actionsByMessageId.get(Number(row.message_id)) || [];
+      current.push({
+        action_type: String(row.action_type || ''),
+        thought: row.thought || '',
+        reflection: row.reflection || null,
+        action_inputs: actionInputs,
+      });
+      actionsByMessageId.set(Number(row.message_id), current);
+    }
+
+    const artifactCache = new Map<string, Promise<string | null>>();
+    const getArtifact = (relPath: string | null | undefined) => {
+      if (!relPath) return Promise.resolve(null);
+      const cached = artifactCache.get(relPath);
+      if (cached) return cached;
+
+      const pending = this.readArtifactBase64(relPath);
+      artifactCache.set(relPath, pending);
+      return pending;
+    };
+
+    return await Promise.all(
+      (messageRows || []).map(async (row) => {
+        const rawConversation =
+          parseJsonValue<Record<string, unknown>>(row.raw_json) || {};
+        const screenshotContext =
+          parseJsonValue<Record<string, unknown>>(row.screenshot_context_json) ||
+          parseJsonValue<Record<string, unknown>>(rawConversation.screenshotContext) ||
+          null;
+
+        if (screenshotContext && typeof screenshotContext === 'object') {
+          if (!screenshotContext.mime) {
+            screenshotContext.mime = row.screenshot_mime || row.som_mime || 'image/jpeg';
+          }
+          if (
+            !screenshotContext.size &&
+            row.screenshot_width != null &&
+            row.screenshot_height != null
+          ) {
+            screenshotContext.size = {
+              width: Number(row.screenshot_width),
+              height: Number(row.screenshot_height),
+            };
+          }
+          if (
+            screenshotContext.scaleFactor == null &&
+            row.screenshot_scale_factor != null
+          ) {
+            screenshotContext.scaleFactor = Number(row.screenshot_scale_factor);
+          }
+        }
+
+        const predictionParsed =
+          actionsByMessageId.get(Number(row.message_id)) ||
+          (Array.isArray(rawConversation.predictionParsed)
+            ? (rawConversation.predictionParsed as PredictionParsed[])
+            : undefined);
+
+        const timingStart =
+          row.timing_start_ms != null ? Number(row.timing_start_ms) : undefined;
+        const timingEnd =
+          row.timing_end_ms != null ? Number(row.timing_end_ms) : undefined;
+        const timingCost =
+          row.timing_cost_ms != null
+            ? Number(row.timing_cost_ms)
+            : timingStart != null && timingEnd != null
+              ? timingEnd - timingStart
+              : undefined;
+
+        const screenshotBase64 = await getArtifact(row.screenshot_rel_path);
+        const screenshotBase64WithElementMarker = await getArtifact(
+          row.som_rel_path,
+        );
+
+        return {
+          from: row.role === 'human' ? 'human' : 'gpt',
+          value: String(row.value_text ?? ''),
+          timing:
+            timingStart != null || timingEnd != null || timingCost != null
+              ? {
+                  start: timingStart ?? timingEnd ?? Date.now(),
+                  end: timingEnd ?? timingStart ?? Date.now(),
+                  cost: timingCost ?? 0,
+                }
+              : undefined,
+          screenshotBase64: screenshotBase64 || undefined,
+          screenshotContext:
+            screenshotContext && Object.keys(screenshotContext).length > 0
+              ? (screenshotContext as ConversationWithSoM['screenshotContext'])
+              : undefined,
+          predictionParsed,
+          screenshotBase64WithElementMarker:
+            screenshotBase64WithElementMarker || undefined,
+        } satisfies ConversationWithSoM;
+      }),
+    );
+  }
+
+  private async queryKnowledgeBaseRuns(
+    runId?: string,
+  ): Promise<RecordsKnowledgeBaseRun[]> {
+    if (!this.isEnabled) return [];
+    if (!this.pool) throw new Error('records mysql pool not ready');
+
+    await this.flush();
+
+    type RunRow = RowDataPacket & {
+      run_id: string;
+      session_id: string;
+      run_seq: number;
+      source: 'live' | 'idb';
+      source_key: string;
+      instruction_text: string;
+      operator: string;
+      status: string;
+      started_at_ms: number;
+      ended_at_ms: number | null;
+    };
+
+    type MessageRow = RowDataPacket & {
+      run_id: string;
+      message_id: number;
+      seq_in_run: number;
+      role: 'human' | 'gpt';
+      value_text: string;
+      value_is_image: number | boolean;
+      timing_start_ms: number | null;
+      timing_end_ms: number | null;
+      timing_cost_ms: number | null;
+      screenshot_context_json: unknown;
+      raw_json: unknown;
+      created_at_ms: number;
+      screenshot_rel_path: string | null;
+      screenshot_mime: string | null;
+      screenshot_width: number | null;
+      screenshot_height: number | null;
+      screenshot_scale_factor: number | null;
+      som_rel_path: string | null;
+      som_mime: string | null;
+    };
+
+    type ActionRow = RowDataPacket & {
+      message_id: number;
+      step_index: number;
+      action_type: string;
+      thought: string | null;
+      reflection: string | null;
+      action_inputs_json: unknown;
+      content_text: string | null;
+      start_box: string | null;
+      end_box: string | null;
+      key_str: string | null;
+      direction: string | null;
+    };
+
+    const whereSql = runId ? 'WHERE r.run_id = ?' : '';
+    const whereParams = runId ? [runId] : [];
+
+    const [[runRows], [messageRows], [actionRows]] = await Promise.all([
+      this.pool.query<RunRow[]>(
+        `
+        SELECT
+          r.run_id,
+          r.session_id,
+          r.run_seq,
+          r.source,
+          r.source_key,
+          r.instruction_text,
+          r.operator,
+          r.status,
+          r.started_at_ms,
+          r.ended_at_ms
+        FROM magent_run r
+        ${whereSql}
+        ORDER BY r.session_id ASC, r.run_seq ASC
+        `,
+        whereParams,
+      ),
+      this.pool.query<MessageRow[]>(
+        `
+        SELECT
+          r.run_id,
+          m.message_id,
+          m.seq_in_run,
+          m.role,
+          m.value_text,
+          m.value_is_image,
+          m.timing_start_ms,
+          m.timing_end_ms,
+          m.timing_cost_ms,
+          m.screenshot_context_json,
+          m.raw_json,
+          m.created_at_ms,
+          screenshot.rel_path AS screenshot_rel_path,
+          screenshot.mime AS screenshot_mime,
+          screenshot.width AS screenshot_width,
+          screenshot.height AS screenshot_height,
+          screenshot.scale_factor AS screenshot_scale_factor,
+          som.rel_path AS som_rel_path,
+          som.mime AS som_mime
+        FROM magent_message m
+        INNER JOIN magent_run r ON r.run_id = m.run_id
+        LEFT JOIN magent_artifact screenshot
+          ON screenshot.artifact_id = m.screenshot_artifact_id
+        LEFT JOIN magent_artifact som
+          ON som.artifact_id = m.som_artifact_id
+        ${whereSql}
+        ORDER BY r.session_id ASC, r.run_seq ASC, m.seq_in_run ASC
+        `,
+        whereParams,
+      ),
+      this.pool.query<ActionRow[]>(
+        `
+        SELECT
+          a.message_id,
+          a.step_index,
+          a.action_type,
+          a.thought,
+          a.reflection,
+          a.action_inputs_json,
+          a.content_text,
+          a.start_box,
+          a.end_box,
+          a.key_str,
+          a.direction
+        FROM magent_action a
+        INNER JOIN magent_message m ON m.message_id = a.message_id
+        INNER JOIN magent_run r ON r.run_id = m.run_id
+        ${whereSql}
+        ORDER BY r.session_id ASC, r.run_seq ASC, m.seq_in_run ASC, a.step_index ASC
+        `,
+        whereParams,
+      ),
+    ]);
+
+    if (!runRows?.length) {
+      return [];
+    }
+
+    const actionsByMessageId = new Map<number, PredictionParsed[]>();
+    for (const row of actionRows || []) {
+      const actionInputs =
+        parseJsonValue<Record<string, unknown>>(row.action_inputs_json) || {};
+
+      if (actionInputs.content == null && row.content_text != null) {
+        actionInputs.content = row.content_text;
+      }
+      if (actionInputs.start_box == null && row.start_box != null) {
+        actionInputs.start_box = row.start_box;
+      }
+      if (actionInputs.end_box == null && row.end_box != null) {
+        actionInputs.end_box = row.end_box;
+      }
+      if (actionInputs.key == null && row.key_str != null) {
+        actionInputs.key = row.key_str;
+      }
+      if (actionInputs.direction == null && row.direction != null) {
+        actionInputs.direction = row.direction;
+      }
+
+      const current = actionsByMessageId.get(Number(row.message_id)) || [];
+      current.push({
+        action_type: String(row.action_type || ''),
+        thought: row.thought || '',
+        reflection: row.reflection || null,
+        action_inputs: actionInputs,
+      });
+      actionsByMessageId.set(Number(row.message_id), current);
+    }
+
+    const runsById = new Map<string, RecordsKnowledgeBaseRun>();
+    const runState = new Map<
+      string,
+      {
+        nextStepSeq: number;
+        lastScreenshot?: {
+          relPath: string;
+          mime: string;
+          screenshotContext: Record<string, unknown> | null;
+        };
+      }
+    >();
+
+    for (const row of runRows || []) {
+      const run = {
+        sessionId: String(row.session_id),
+        runId: String(row.run_id),
+        runSeq: Number(row.run_seq),
+        source: row.source === 'idb' ? 'idb' : 'live',
+        sourceKey: String(row.source_key),
+        instructionText: String(row.instruction_text ?? ''),
+        operator: String(row.operator ?? ''),
+        status: String(row.status ?? 'end'),
+        startedAtMs: Number(row.started_at_ms ?? Date.now()),
+        endedAtMs:
+          row.ended_at_ms != null ? Number(row.ended_at_ms) : null,
+        conversations: [],
+        steps: [],
+      } satisfies RecordsKnowledgeBaseRun;
+
+      runsById.set(run.runId, run);
+      runState.set(run.runId, { nextStepSeq: 0 });
+    }
+
+    for (const row of messageRows || []) {
+      const run = runsById.get(String(row.run_id));
+      const state = runState.get(String(row.run_id));
+      if (!run || !state) continue;
+
+      const rawConversation =
+        parseJsonValue<Record<string, unknown>>(row.raw_json) || {};
+      const screenshotContext =
+        parseJsonValue<Record<string, unknown>>(row.screenshot_context_json) ||
+        parseJsonValue<Record<string, unknown>>(rawConversation.screenshotContext) ||
+        null;
+
+      if (screenshotContext && typeof screenshotContext === 'object') {
+        if (!screenshotContext.mime) {
+          screenshotContext.mime =
+            row.screenshot_mime || row.som_mime || 'image/jpeg';
+        }
+        if (
+          !screenshotContext.size &&
+          row.screenshot_width != null &&
+          row.screenshot_height != null
+        ) {
+          screenshotContext.size = {
+            width: Number(row.screenshot_width),
+            height: Number(row.screenshot_height),
+          };
+        }
+        if (
+          screenshotContext.scaleFactor == null &&
+          row.screenshot_scale_factor != null
+        ) {
+          screenshotContext.scaleFactor = Number(row.screenshot_scale_factor);
+        }
+      }
+
+      const predictionParsed =
+        actionsByMessageId.get(Number(row.message_id)) ||
+        (Array.isArray(rawConversation.predictionParsed)
+          ? (rawConversation.predictionParsed as PredictionParsed[])
+          : null);
+
+      const timingStart =
+        row.timing_start_ms != null ? Number(row.timing_start_ms) : null;
+      const timingEnd =
+        row.timing_end_ms != null ? Number(row.timing_end_ms) : null;
+      const timingCost =
+        row.timing_cost_ms != null
+          ? Number(row.timing_cost_ms)
+          : timingStart != null && timingEnd != null
+            ? timingEnd - timingStart
+            : null;
+      const timing =
+        timingStart != null || timingEnd != null || timingCost != null
+          ? {
+              start: timingStart ?? timingEnd ?? run.startedAtMs,
+              end: timingEnd ?? timingStart ?? run.startedAtMs,
+              cost: timingCost ?? 0,
+            }
+          : null;
+
+      const screenshotRelPath =
+        row.screenshot_rel_path != null
+          ? String(row.screenshot_rel_path)
+          : null;
+      const somRelPath =
+        row.som_rel_path != null ? String(row.som_rel_path) : null;
+      const screenshotMime =
+        row.screenshot_mime != null
+          ? String(row.screenshot_mime)
+          : row.som_mime != null
+            ? String(row.som_mime)
+            : screenshotContext?.mime != null
+              ? String(screenshotContext.mime)
+              : null;
+      const valueIsImage = !!row.value_is_image;
+
+      run.conversations.push({
+        seqInRun: Number(row.seq_in_run),
+        role: row.role === 'human' ? 'human' : 'gpt',
+        valueText: String(row.value_text ?? ''),
+        valueIsImage,
+        timing,
+        screenshotContext,
+        screenshotMime,
+        screenshotRelPath,
+        somRelPath,
+        predictionParsed,
+        createdAtMs: Number(row.created_at_ms ?? Date.now()),
+      });
+
+      if (valueIsImage && screenshotRelPath) {
+        state.lastScreenshot = {
+          relPath: screenshotRelPath,
+          mime: screenshotMime || 'image/jpeg',
+          screenshotContext,
+        };
+      }
+
+      if (
+        row.role === 'gpt' &&
+        Array.isArray(predictionParsed) &&
+        predictionParsed.length > 0
+      ) {
+        state.nextStepSeq += 1;
+
+        run.steps.push({
+          docId: `step:${run.sessionId}:${run.runId}:${state.nextStepSeq}`,
+          sessionId: run.sessionId,
+          runId: run.runId,
+          stepSeq: state.nextStepSeq,
+          runStartedAtMs: run.startedAtMs,
+          operator: run.operator,
+          instructionText: run.instructionText,
+          assistantSummary: String(row.value_text ?? ''),
+          actions: predictionParsed,
+          beforeImageRelPath: state.lastScreenshot?.relPath ?? null,
+          beforeImageMime: state.lastScreenshot?.mime ?? null,
+          somRelPath,
+          screenshotContext: state.lastScreenshot?.screenshotContext ?? null,
+          timing,
+          createdAtMs: Number(row.created_at_ms ?? Date.now()),
+        });
+      }
+    }
+
+    return (runRows || [])
+      .map((row) => runsById.get(String(row.run_id)))
+      .filter((run): run is RecordsKnowledgeBaseRun => !!run);
+  }
+
+  public async listKnowledgeBaseRuns(): Promise<RecordsKnowledgeBaseRun[]> {
+    return await this.queryKnowledgeBaseRuns();
+  }
+
+  public async getKnowledgeBaseRun(
+    runId: string,
+  ): Promise<RecordsKnowledgeBaseRun | null> {
+    const runs = await this.queryKnowledgeBaseRuns(runId);
+    return runs[0] || null;
+  }
+
+  public async getKnowledgeBaseRunReplay(
+    runId: string,
+  ): Promise<RecordsKnowledgeBaseRunReplay | null> {
+    const run = await this.getKnowledgeBaseRun(runId);
+    if (!run) return null;
+
+    const artifactCache = new Map<string, Promise<string | null>>();
+    const getArtifact = (relPath: string | null | undefined) => {
+      if (!relPath) return Promise.resolve(null);
+      const cached = artifactCache.get(relPath);
+      if (cached) return cached;
+
+      const pending = this.readArtifactBase64(relPath);
+      artifactCache.set(relPath, pending);
+      return pending;
+    };
+
+    const conversations = await Promise.all(
+      run.conversations.map(async (conversation) => {
+        const screenshotContext = conversation.screenshotContext
+          ? { ...conversation.screenshotContext }
+          : null;
+
+        if (screenshotContext && !screenshotContext.mime && conversation.screenshotMime) {
+          screenshotContext.mime = conversation.screenshotMime;
+        }
+
+        const screenshotBase64 = await getArtifact(conversation.screenshotRelPath);
+        const screenshotBase64WithElementMarker = await getArtifact(
+          conversation.somRelPath,
+        );
+
+        return {
+          from: conversation.role,
+          value: conversation.valueIsImage ? '<image>' : conversation.valueText,
+          timing: conversation.timing || undefined,
+          screenshotBase64: screenshotBase64 || undefined,
+          screenshotContext:
+            screenshotContext && Object.keys(screenshotContext).length > 0
+              ? (screenshotContext as ConversationWithSoM['screenshotContext'])
+              : undefined,
+          predictionParsed: conversation.predictionParsed || undefined,
+          screenshotBase64WithElementMarker:
+            screenshotBase64WithElementMarker || undefined,
+        } satisfies ConversationWithSoM;
+      }),
+    );
+
+    return {
+      ...run,
+      conversations,
+    };
   }
 
   // ---- Migration APIs (from IndexedDB) ----

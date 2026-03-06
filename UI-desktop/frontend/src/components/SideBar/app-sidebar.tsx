@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useCallback, useState, type ComponentProps } from 'react';
-import { useNavigate, useLocation } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Database, Home } from 'lucide-react';
 
 import {
@@ -37,7 +37,6 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
     setActiveSession,
   } = useSession();
   const navigate = useNavigate();
-  const location = useLocation();
   const { openSettings } = useGlobalSettings();
   const { status } = useStore();
   const [isNavDialogOpen, setNavDialogOpen] = useState(false);
@@ -150,7 +149,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
       >
         <DragArea></DragArea>
         <SidebarHeader>
-          <MAgentHeader showTrigger={location.pathname === '/'} />
+          <MAgentHeader />
           <SidebarMenu className="items-center">
             <SidebarMenuButton
               className="font-medium"

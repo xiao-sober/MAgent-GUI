@@ -63,7 +63,7 @@ export const agentRoute = t.router({
     const instructions = store.getState().instructions || '';
     const settings = SettingStore.getStore();
 
-    await recordsService.beginLiveRun({
+    const recordsRun = await recordsService.beginLiveRun({
       sessionId: input.sessionId,
       sessionName: instructions,
       sessionOperator: settings.operator,
@@ -76,6 +76,12 @@ export const agentRoute = t.router({
       instructionText: instructions,
       operator: settings.operator,
       startedAtMs: input.instructionTimingStartMs,
+      sharedRun: recordsRun
+        ? {
+            runId: recordsRun.runId,
+            runSeq: recordsRun.runSeq,
+          }
+        : undefined,
     });
 
     try {

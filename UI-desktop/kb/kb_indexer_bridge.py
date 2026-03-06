@@ -16,6 +16,7 @@ import hnswlib
 DEFAULT_MODEL = "qwen3-vl-embedding"
 DEFAULT_DIM = 1024
 DEFAULT_MAX_ELEMENTS = 10000
+RECORDS_REF_PREFIX = "records://"
 
 
 def _now_ms() -> int:
@@ -40,6 +41,13 @@ def _default_kb_root() -> str:
         return r"E:\KnowledgeBase"
     home = str(Path.home())
     return str(Path(home) / "KnowledgeBase")
+
+
+def _resolved_artifact_root() -> Path | None:
+    value = _get_env("MAGENT_RESOLVED_ARTIFACT_ROOT") or _get_env("MAGENT_ARTIFACT_ROOT")
+    if not value:
+        return None
+    return Path(value).resolve()
 
 
 def _ensure_dirs(kb_root: Path) -> dict[str, Path]:
@@ -175,6 +183,30 @@ def _file_to_data_uri(abs_path: Path, mime: str) -> str | None:
     data = abs_path.read_bytes()
     b64 = base64.b64encode(data).decode("ascii")
     return f"data:{mime};base64,{b64}"
+
+
+def _resolve_image_ref(kb_root: Path, rel_path: str) -> Path | None:
+    rel = str(rel_path or "").strip().replace("\\", "/")
+    if not rel:
+        return None
+
+    if rel.startswith(RECORDS_REF_PREFIX):
+        records_root = _resolved_artifact_root()
+        if records_root is None:
+            return None
+        candidate = (records_root / rel[len(RECORDS_REF_PREFIX) :]).resolve()
+        try:
+            candidate.relative_to(records_root)
+        except Exception:
+            return None
+        return candidate
+
+    candidate = (kb_root / rel).resolve()
+    try:
+        candidate.relative_to(kb_root)
+    except Exception:
+        return None
+    return candidate
 
 
 @dataclass
@@ -393,12 +425,7 @@ class KnowledgeBaseIndexer:
             before_mime = step.get("before_image_mime") or "image/jpeg"
             image_data_uri: str | None = None
             if isinstance(before_rel, str) and before_rel:
-                abs_img = (self.kb_root / before_rel).resolve()
-                # Ensure inside root.
-                try:
-                    abs_img.relative_to(self.kb_root)
-                except Exception:
-                    abs_img = None  # type: ignore
+                abs_img = _resolve_image_ref(self.kb_root, before_rel)
                 if abs_img:
                     image_data_uri = _file_to_data_uri(abs_img, str(before_mime))
 
@@ -497,17 +524,7 @@ class KnowledgeBaseIndexer:
 
     def rebuild(self) -> dict:
         # Reset SQLite + HNSW index; re-ingest all runs.
-        self.conn.execute("DELETE FROM kb_doc")
-        self.conn.commit()
-
-        if self.index_path.exists():
-            try:
-                self.index_path.unlink()
-            except Exception:
-                pass
-        self.hnsw = HnswIndex(dim=self.dim, index_path=self.index_path)
-        self.hnsw.load_or_init(0)
-        self.next_int_id = 1
+        self.reset_index()
 
         raw_sessions = self.dirs["raw"] / "sessions"
         ingested_total = 0
@@ -522,6 +539,20 @@ class KnowledgeBaseIndexer:
             pass
 
         return {"ok": True, "ingested": ingested_total}
+
+    def reset_index(self) -> dict:
+        self.conn.execute("DELETE FROM kb_doc")
+        self.conn.commit()
+
+        if self.index_path.exists():
+            try:
+                self.index_path.unlink()
+            except Exception:
+                pass
+        self.hnsw = HnswIndex(dim=self.dim, index_path=self.index_path)
+        self.hnsw.load_or_init(0)
+        self.next_int_id = 1
+        return {"ok": True}
 
 
 def main() -> int:
@@ -573,6 +604,9 @@ def main() -> int:
                 _emit({"id": cmd_id, "ok": True, "result": result})
             elif cmd_type == "rebuild":
                 result = indexer.rebuild()
+                _emit({"id": cmd_id, "ok": True, "result": result})
+            elif cmd_type == "reset_index":
+                result = indexer.reset_index()
                 _emit({"id": cmd_id, "ok": True, "result": result})
             elif cmd_type == "exit":
                 indexer.close()

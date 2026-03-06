@@ -5,16 +5,11 @@
 import {
   SidebarMenu,
   SidebarMenuButton,
-  SidebarTrigger,
 } from '@renderer/components/ui/sidebar';
 
 import appIcon from '@resources/icon.png?url';
 
-interface HeaderProps {
-  showTrigger: boolean;
-}
-
-export function MAgentHeader({ showTrigger }: HeaderProps) {
+export function MAgentHeader() {
   return (
     <SidebarMenu className="items-center">
       <SidebarMenuButton
@@ -33,9 +28,6 @@ export function MAgentHeader({ showTrigger }: HeaderProps) {
           </span>
         </div>
       </SidebarMenuButton>
-      {showTrigger && (
-        <SidebarTrigger className="absolute top-12 right-2 group-data-[collapsible=icon]:right-[-36px]" />
-      )}
     </SidebarMenu>
   );
 }

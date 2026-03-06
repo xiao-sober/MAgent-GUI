@@ -16,6 +16,67 @@ export const recordsRoute = t.router({
     return recordsService.getStatus();
   }),
 
+  recordsListSessions: t.procedure.input<void>().handle(async () => {
+    await recordsService.init();
+    return await recordsService.listSessions();
+  }),
+
+  recordsGetSession: t.procedure
+    .input<{ sessionId: string }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.getSession(input.sessionId);
+    }),
+
+  recordsUpsertSession: t.procedure
+    .input<{
+      sessionId: string;
+      name: string;
+      operator: string;
+      metaJson?: unknown;
+      createdAtMs?: number;
+      updatedAtMs?: number;
+    }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.upsertSessionRecord({
+        sessionId: input.sessionId,
+        name: input.name,
+        operator: input.operator,
+        metaJson: input.metaJson,
+        createdAtMs: input.createdAtMs,
+        updatedAtMs: input.updatedAtMs,
+      });
+    }),
+
+  recordsDeleteSession: t.procedure
+    .input<{ sessionId: string }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.deleteSessionRecord(input.sessionId);
+    }),
+
+  recordsClearSessionMessages: t.procedure
+    .input<{ sessionId: string }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.clearSessionRuns(input.sessionId);
+    }),
+
+  recordsGetSessionMessages: t.procedure
+    .input<{ sessionId: string }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.getSessionMessages(input.sessionId);
+    }),
+
+  recordsGetKnowledgeBaseRun: t.procedure
+    .input<{ runId: string }>()
+    .handle(async ({ input }) => {
+      await recordsService.init();
+      return await recordsService.getKnowledgeBaseRunReplay(input.runId);
+    }),
+
   recordsMigrateImportRunChunk: t.procedure
     .input<{
       sessionId: string;

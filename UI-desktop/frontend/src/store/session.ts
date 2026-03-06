@@ -4,14 +4,23 @@
  */
 import { create } from 'zustand';
 import {
-  sessionManager,
   type SessionItem,
   type SessionMetaInfo,
 } from '@renderer/db/session';
-import { chatManager } from '@renderer/db/chat';
 import { api } from '@renderer/api';
 import type { ConversationWithSoM } from '@main/shared/types';
 import { Operator } from '@main/store/types';
+import {
+  cacheSessionMessages,
+  clearPersistedSessionMessages,
+  createPersistedSession,
+  createSessionMessagesCache,
+  deletePersistedSession,
+  loadPersistedSession,
+  loadPersistedSessionMessages,
+  loadPersistedSessions,
+  updatePersistedSession,
+} from '@renderer/utils/sessionPersistence';
 
 interface SessionState {
   loading: boolean;
@@ -69,8 +78,8 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   fetchSessions: async () => {
     try {
       set({ loading: true });
-      const allSessions = await sessionManager.getAllSessions();
-      set({ sessions: allSessions.reverse() });
+      const allSessions = await loadPersistedSessions();
+      set({ sessions: allSessions });
     } catch (err) {
       console.error('fetchSessions', err);
 
@@ -87,10 +96,10 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     try {
       await api.clearHistory();
 
-      const newSession = await sessionManager.createSession(name, meta);
+      const newSession = await createPersistedSession(name, meta);
 
       set((state) => ({
-        sessions: [newSession, ...state.sessions],
+        sessions: [newSession, ...state.sessions.filter((s) => s.id !== newSession.id)],
         currentSessionId: newSession.id,
       }));
 
@@ -108,7 +117,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   },
 
   getSession: async (id) => {
-    const session = await sessionManager.getSession(id);
+    const session = await loadPersistedSession(id);
 
     if (session) {
       return session;
@@ -119,10 +128,13 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   updateSession: async (id, updates) => {
     try {
-      const updatedSession = await sessionManager.updateSession(id, updates);
+      const updatedSession = await updatePersistedSession(id, updates);
+      if (!updatedSession) {
+        return null;
+      }
       set((state) => ({
         sessions: state.sessions.map((session) =>
-          session.id === id ? { ...session, ...updates } : session,
+          session.id === id ? updatedSession : session,
         ),
       }));
       return updatedSession;
@@ -139,14 +151,15 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   deleteSession: async (id) => {
     try {
-      const deleted = await sessionManager.deleteSession(id);
-      await get().deleteMessages(id);
+      const deleted = await deletePersistedSession(id);
 
       if (deleted) {
         set((state) => ({
           sessions: state.sessions.filter((session) => session.id !== id),
           currentSessionId:
             state.currentSessionId === id ? '' : state.currentSessionId,
+          chatMessages:
+            state.currentSessionId === id ? [] : state.chatMessages,
         }));
       }
       return deleted;
@@ -163,7 +176,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   createMessage: async (sessionId, messages) => {
     try {
-      const updatedMessages = await chatManager.createSessionMessages(
+      const updatedMessages = await createSessionMessagesCache(
         sessionId,
         messages,
       );
@@ -183,7 +196,12 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   getMessages: async (sessionId) => {
     try {
-      const messages = (await chatManager.getSessionMessages(sessionId)) || [];
+      if (!sessionId) {
+        set(() => ({ chatMessages: [] }));
+        return [];
+      }
+
+      const messages = await loadPersistedSessionMessages(sessionId);
       set(() => ({
         chatMessages: messages,
       }));
@@ -200,10 +218,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   updateMessages: async (sessionId, messages) => {
     try {
-      const updatedMessages = await chatManager.updateSessionMessages(
-        sessionId,
-        messages,
-      );
+      const updatedMessages = await cacheSessionMessages(sessionId, messages);
       set(() => ({
         chatMessages: updatedMessages,
       }));
@@ -223,7 +238,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     try {
       await api.clearHistory();
 
-      const deleted = await chatManager.deleteSessionMessages(sessionId);
+      const deleted = await clearPersistedSessionMessages(sessionId);
       if (deleted && sessionId === get().currentSessionId) {
         set(() => ({
           chatMessages: [],

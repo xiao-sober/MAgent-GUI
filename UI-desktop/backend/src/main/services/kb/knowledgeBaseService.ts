@@ -8,14 +8,31 @@ import * as env from '@main/env';
 import type { ConversationWithSoM } from '@main/shared/types';
 
 import {
+  buildArtifactRelPath,
+  getExtByMime,
+  resolveArtifactRoot,
+} from '@main/services/records/artifactStorage';
+import { deterministicUuid } from '@main/services/records/ids';
+import {
+  recordsService,
+  type RecordsKnowledgeBaseRun,
+} from '@main/services/records/recordsService';
+
+import {
   ensureKBDirsExist,
   extFromMime,
+  isPathInsideRoot,
   resolveKBDirs,
   safePathPart,
 } from './kbPaths';
 import { knowledgeBaseBridge } from './knowledgeBaseBridge';
 
 type KBRunStatus = 'running' | 'end' | 'error' | 'user_stopped';
+
+type SharedRunRef = {
+  runId: string;
+  runSeq: number;
+};
 
 export type KnowledgeBaseStatus = {
   enabled: boolean;
@@ -51,6 +68,7 @@ type ActiveRun = {
   startedAtMs: number;
   instructionText: string;
   operator: string;
+  sharedRun?: SharedRunRef;
   nextConversationSeq: number;
   nextStepSeq: number;
   lastScreenshot?: {
@@ -68,12 +86,45 @@ function nowMs() {
   return Date.now();
 }
 
+const RECORDS_ARTIFACT_REF_PREFIX = 'records://';
+
 async function writeJson(filePath: string, obj: unknown) {
   await fs.writeFile(filePath, JSON.stringify(obj, null, 2), 'utf8');
 }
 
 async function appendJsonl(filePath: string, obj: unknown) {
   await fs.appendFile(filePath, `${JSON.stringify(obj)}\n`, 'utf8');
+}
+
+async function writeJsonl(filePath: string, items: unknown[]) {
+  const body = items.length
+    ? `${items.map((item) => JSON.stringify(item)).join('\n')}\n`
+    : '';
+  await fs.writeFile(filePath, body, 'utf8');
+}
+
+function toRecordsArtifactRef(relPath: string) {
+  return `${RECORDS_ARTIFACT_REF_PREFIX}${relPath.replace(/\\/g, '/')}`;
+}
+
+function getRunDirName(runId: string, sharedRun?: SharedRunRef) {
+  if (!sharedRun) return runId;
+  return `${String(sharedRun.runSeq).padStart(6, '0')}-${runId}`;
+}
+
+function toKBRunStatus(status: string): KBRunStatus {
+  if (status === 'error') return 'error';
+  if (status === 'user_stopped') return 'user_stopped';
+  if (status === 'end') return 'end';
+  return 'running';
+}
+
+function resolveArtifactRef(rootDir: string, relPath: string) {
+  const absPath = path.resolve(rootDir, relPath);
+  if (!isPathInsideRoot(rootDir, absPath)) {
+    throw new Error('Invalid relPath');
+  }
+  return absPath;
 }
 
 export class KnowledgeBaseService {
@@ -178,6 +229,104 @@ export class KnowledgeBaseService {
     await this.writeChain;
   }
 
+  private getRunDir(sessionId: string, runId: string, runSeq?: number) {
+    const sessionPart = safePathPart(sessionId || 'session');
+    return path.join(
+      this.dirs.rawDir,
+      'sessions',
+      sessionPart,
+      'runs',
+      runSeq != null ? getRunDirName(runId, { runId, runSeq }) : runId,
+    );
+  }
+
+  private async materializeRecordsRun(run: RecordsKnowledgeBaseRun) {
+    const runDir = this.getRunDir(run.sessionId, run.runId, run.runSeq);
+    const runDirRel = toRelPath(this.dirs.rootDir, runDir);
+
+    await fs.mkdir(runDir, { recursive: true });
+    await Promise.all(
+      [
+        path.join(runDir, 'screenshots'),
+        path.join(runDir, 'som'),
+      ].map((dir) => fs.mkdir(dir, { recursive: true })),
+    );
+
+    await writeJson(path.join(runDir, 'run.json'), {
+      schema_version: 1,
+      session_id: run.sessionId,
+      run_id: run.runId,
+      run_seq: run.runSeq,
+      source: run.source,
+      source_key: run.sourceKey,
+      instruction_text: run.instructionText,
+      operator: run.operator,
+      started_at_ms: run.startedAtMs,
+      ended_at_ms: run.endedAtMs,
+      status: toKBRunStatus(run.status),
+      created_at_ms: run.startedAtMs,
+      updated_at_ms: nowMs(),
+    });
+
+    await writeJsonl(
+      path.join(runDir, 'conversations.jsonl'),
+      run.conversations.map((conversation) => ({
+        seq_in_run: conversation.seqInRun,
+        role: conversation.role,
+        value_text: conversation.valueIsImage
+          ? '<image>'
+          : conversation.valueText,
+        value_is_image: conversation.valueIsImage,
+        timing: conversation.timing,
+        screenshot_context: conversation.screenshotContext,
+        screenshot_mime: conversation.screenshotMime,
+        screenshot_rel_path: conversation.screenshotRelPath
+          ? toRecordsArtifactRef(conversation.screenshotRelPath)
+          : null,
+        som_rel_path: conversation.somRelPath
+          ? toRecordsArtifactRef(conversation.somRelPath)
+          : null,
+        prediction_parsed: conversation.predictionParsed,
+        created_at_ms: conversation.createdAtMs,
+      })),
+    );
+
+    await writeJsonl(
+      path.join(runDir, 'steps.jsonl'),
+      run.steps.map((step) => ({
+        doc_id: step.docId,
+        session_id: step.sessionId,
+        run_id: step.runId,
+        run_dir_rel: runDirRel,
+        run_started_at_ms: step.runStartedAtMs,
+        operator: step.operator,
+        instruction_text: step.instructionText,
+        step_seq: step.stepSeq,
+        assistant_summary: step.assistantSummary,
+        actions: step.actions,
+        before_image_rel_path: step.beforeImageRelPath
+          ? toRecordsArtifactRef(step.beforeImageRelPath)
+          : null,
+        before_image_mime: step.beforeImageMime,
+        som_rel_path: step.somRelPath
+          ? toRecordsArtifactRef(step.somRelPath)
+          : null,
+        screenshot_context: step.screenshotContext,
+        timing: step.timing,
+        created_at_ms: step.createdAtMs,
+      })),
+    );
+
+    return runDir;
+  }
+
+  private async syncRecordsRun(runId: string) {
+    await recordsService.init();
+    const run = await recordsService.getKnowledgeBaseRun(runId);
+    if (!run) return null;
+    return await this.materializeRecordsRun(run);
+  }
+
   private enqueueIngest(task: () => Promise<void>) {
     this.pendingIngests += 1;
     this.ingestChain = this.ingestChain
@@ -198,19 +347,20 @@ export class KnowledgeBaseService {
     instructionText: string;
     operator: string;
     startedAtMs?: number;
+    sharedRun?: SharedRunRef;
   }) {
     await this.init();
     if (!this.initialized) return null;
 
     const startedAtMs = params.startedAtMs ?? nowMs();
     const sessionPart = safePathPart(params.sessionId || 'session');
-    const runId = `${startedAtMs}-${crypto.randomUUID()}`;
+    const runId = params.sharedRun?.runId || `${startedAtMs}-${crypto.randomUUID()}`;
     const runDir = path.join(
       this.dirs.rawDir,
       'sessions',
       sessionPart,
       'runs',
-      runId,
+      getRunDirName(runId, params.sharedRun),
     );
 
     try {
@@ -230,14 +380,33 @@ export class KnowledgeBaseService {
         instruction_text: params.instructionText,
         operator: params.operator,
         started_at_ms: startedAtMs,
+        run_seq: params.sharedRun?.runSeq ?? null,
         ended_at_ms: null,
         status: 'running',
         created_at_ms: nowMs(),
       });
 
       // Create files (append-only).
-      await fs.writeFile(path.join(runDir, 'conversations.jsonl'), '', 'utf8');
+      const conversationsPath = path.join(runDir, 'conversations.jsonl');
+      await fs.writeFile(conversationsPath, '', 'utf8');
       await fs.writeFile(path.join(runDir, 'steps.jsonl'), '', 'utf8');
+      await appendJsonl(conversationsPath, {
+        seq_in_run: 1,
+        role: 'human',
+        value_text: params.instructionText,
+        value_is_image: false,
+        timing: {
+          start: startedAtMs,
+          end: startedAtMs,
+          cost: 0,
+        },
+        screenshot_context: null,
+        screenshot_mime: null,
+        screenshot_rel_path: null,
+        som_rel_path: null,
+        prediction_parsed: null,
+        created_at_ms: startedAtMs,
+      });
 
       this.activeRun = {
         sessionId: params.sessionId,
@@ -246,7 +415,8 @@ export class KnowledgeBaseService {
         startedAtMs,
         instructionText: params.instructionText,
         operator: params.operator,
-        nextConversationSeq: 0,
+        sharedRun: params.sharedRun,
+        nextConversationSeq: 1,
         nextStepSeq: 0,
       };
 
@@ -286,31 +456,66 @@ export class KnowledgeBaseService {
         const screenshotContext = (conv as any).screenshotContext || null;
         const screenshotMime =
           (screenshotContext as any)?.mime || run.lastScreenshot?.mime || null;
+        const artifactMime = screenshotMime || 'image/jpeg';
 
         let screenshotRelPath: string | null = null;
         if (valueIsImage && conv.screenshotBase64) {
-          const ext = extFromMime(screenshotMime);
-          const fileName = `${String(seq).padStart(6, '0')}.${ext}`;
-          const absPath = path.join(run.runDir, 'screenshots', fileName);
-          const buffer = Buffer.from(conv.screenshotBase64, 'base64');
-          await fs.writeFile(absPath, Uint8Array.from(buffer));
-          screenshotRelPath = toRelPath(rootDir, absPath);
+          if (run.sharedRun) {
+            const artifactId = deterministicUuid(
+              `magent:artifact:${run.sharedRun.runId}:screenshot:${seq}`,
+            );
+            screenshotRelPath = toRecordsArtifactRef(
+              buildArtifactRelPath({
+                sessionId: run.sessionId,
+                runSeq: run.sharedRun.runSeq,
+                runId: run.sharedRun.runId,
+                kind: 'screenshot',
+                seqInRun: seq,
+                artifactId,
+                ext: getExtByMime(artifactMime),
+              }),
+            );
+          } else {
+            const ext = extFromMime(screenshotMime);
+            const fileName = `${String(seq).padStart(6, '0')}.${ext}`;
+            const absPath = path.join(run.runDir, 'screenshots', fileName);
+            const buffer = Buffer.from(conv.screenshotBase64, 'base64');
+            await fs.writeFile(absPath, Uint8Array.from(buffer));
+            screenshotRelPath = toRelPath(rootDir, absPath);
+          }
 
           run.lastScreenshot = {
             relPath: screenshotRelPath,
-            mime: screenshotMime || 'image/jpeg',
+            mime: artifactMime,
             screenshotContext,
           };
         }
 
         let somRelPath: string | null = null;
         if (conv.screenshotBase64WithElementMarker) {
-          const ext = extFromMime(screenshotMime);
-          const fileName = `${String(seq).padStart(6, '0')}.${ext}`;
-          const absPath = path.join(run.runDir, 'som', fileName);
-          const buffer = Buffer.from(conv.screenshotBase64WithElementMarker, 'base64');
-          await fs.writeFile(absPath, Uint8Array.from(buffer));
-          somRelPath = toRelPath(rootDir, absPath);
+          if (run.sharedRun && !valueIsImage) {
+            const artifactId = deterministicUuid(
+              `magent:artifact:${run.sharedRun.runId}:som:${seq}`,
+            );
+            somRelPath = toRecordsArtifactRef(
+              buildArtifactRelPath({
+                sessionId: run.sessionId,
+                runSeq: run.sharedRun.runSeq,
+                runId: run.sharedRun.runId,
+                kind: 'som',
+                seqInRun: seq,
+                artifactId,
+                ext: getExtByMime(artifactMime),
+              }),
+            );
+          } else {
+            const ext = extFromMime(screenshotMime);
+            const fileName = `${String(seq).padStart(6, '0')}.${ext}`;
+            const absPath = path.join(run.runDir, 'som', fileName);
+            const buffer = Buffer.from(conv.screenshotBase64WithElementMarker, 'base64');
+            await fs.writeFile(absPath, Uint8Array.from(buffer));
+            somRelPath = toRelPath(rootDir, absPath);
+          }
         }
 
         const predictionParsed = (conv as any).predictionParsed || null;
@@ -386,7 +591,10 @@ export class KnowledgeBaseService {
     // Non-blocking ingestion (queued).
     this.enqueueIngest(async () => {
       try {
-        const resp = await knowledgeBaseBridge.ingestRun(run.runDir);
+        const runDir = run.sharedRun
+          ? ((await this.syncRecordsRun(run.runId)) ?? run.runDir)
+          : run.runDir;
+        const resp = await knowledgeBaseBridge.ingestRun(runDir);
         logger.info('[KB] ingestRun ok', { runId: run.runId, ...resp });
       } catch (error) {
         this.setLastError(error);
@@ -416,7 +624,38 @@ export class KnowledgeBaseService {
   public async rebuildIndex() {
     await this.init();
     if (!this.initialized) throw new Error(this.lastError || 'KB not initialized');
-    return await knowledgeBaseBridge.rebuild();
+    await this.flushWrites();
+    await recordsService.init();
+
+    const recordsStatus = recordsService.getStatus();
+    if (!recordsStatus.enabled) {
+      return await knowledgeBaseBridge.rebuild();
+    }
+
+    const runs = await recordsService.listKnowledgeBaseRuns();
+    const runDirs: string[] = [];
+    for (const run of runs) {
+      // Keep the on-disk raw shape in sync with the DB-backed projection.
+      // This lets Python index/search keep using the same lightweight file contract.
+      // eslint-disable-next-line no-await-in-loop
+      runDirs.push(await this.materializeRecordsRun(run));
+    }
+
+    await knowledgeBaseBridge.resetIndex();
+
+    let ingested = 0;
+    for (const runDir of runDirs) {
+      // eslint-disable-next-line no-await-in-loop
+      const resp = await knowledgeBaseBridge.ingestRun(runDir);
+      ingested += Number(resp?.ingested || 0);
+    }
+
+    return {
+      ok: true,
+      source: 'records',
+      runs: runDirs.length,
+      ingested,
+    };
   }
 
   public async revealRoot() {
@@ -431,13 +670,17 @@ export class KnowledgeBaseService {
     const relPath = String(params.relPath || '').replace(/\\/g, '/');
     if (!relPath) throw new Error('relPath is required');
 
-    const absPath = path.resolve(this.dirs.rootDir, relPath);
-    // Basic path traversal protection.
-    const rootResolved = path.resolve(this.dirs.rootDir);
-    const rel = path.relative(rootResolved, absPath);
-    if (rel.startsWith('..') || path.isAbsolute(rel)) {
-      throw new Error('Invalid relPath');
-    }
+    const rootInfo = relPath.startsWith(RECORDS_ARTIFACT_REF_PREFIX)
+      ? {
+          rootDir: resolveArtifactRoot().rootDir,
+          relPath: relPath.slice(RECORDS_ARTIFACT_REF_PREFIX.length),
+        }
+      : {
+          rootDir: this.dirs.rootDir,
+          relPath,
+        };
+
+    const absPath = resolveArtifactRef(rootInfo.rootDir, rootInfo.relPath);
 
     const buffer = await fs.readFile(absPath);
     const ext = path.extname(absPath).toLowerCase();

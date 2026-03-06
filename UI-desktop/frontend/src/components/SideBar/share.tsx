@@ -25,7 +25,7 @@ import { useStore } from '@renderer/hooks/useStore';
 import { useSetting } from '@renderer/hooks/useSetting';
 import { IMAGE_PLACEHOLDER } from '@ui-tars/shared/constants';
 import { useSession } from '@renderer/hooks/useSession';
-import { chatManager } from '@renderer/db/chat';
+import { loadPersistedSessionMessages } from '@renderer/utils/sessionPersistence';
 
 const SHARE_TIMEOUT = 100000;
 
@@ -46,8 +46,7 @@ export function ShareOptions({ sessionId }: { sessionId: string }) {
 
     setIsShareConfirmOpen(false);
 
-    const chatMessages =
-      (await chatManager.getSessionMessages(sessionId)) || [];
+    const chatMessages = await loadPersistedSessionMessages(sessionId);
     const lastHumanMessage =
       [...(chatMessages || [])]
         .reverse()

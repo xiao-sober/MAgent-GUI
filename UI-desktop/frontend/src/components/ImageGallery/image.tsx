@@ -69,11 +69,11 @@ export const SnapshotImage: React.FC<ImageProps> = (props) => {
   }, []);
 
   return (
-    <div className="max-w-full h-[calc(100vh-280px)] flex items-center justify-center relative">
+    <div className="relative flex min-h-[260px] flex-1 items-center justify-center overflow-auto rounded-xl border border-border/60 bg-muted/10">
       <img
         ref={imgRef}
         src={src}
-        className="block object-contain max-h-full select-none"
+        className="block max-h-full max-w-full object-contain select-none"
         alt={alt}
       />
       {/* <button

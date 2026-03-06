@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 
 import { logger } from '@main/logger';
+import { resolveArtifactRoot } from '@main/services/records/artifactStorage';
 
 type PythonChild = ReturnType<typeof spawn>;
 
@@ -92,6 +93,7 @@ export class KnowledgeBaseBridge {
         ...process.env,
         PYTHONUTF8: '1',
         PYTHONIOENCODING: 'utf-8',
+        MAGENT_RESOLVED_ARTIFACT_ROOT: resolveArtifactRoot().rootDir,
       },
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
@@ -214,6 +216,10 @@ export class KnowledgeBaseBridge {
       type: 'ingest_run',
       run_dir: runDir,
     }, 120_000);
+  }
+
+  async resetIndex() {
+    return await this.request<{ ok: true }>({ type: 'reset_index' }, 60_000);
   }
 
   async search(params: { text: string; image_data_uri?: string; top_k?: number }) {
