@@ -5,16 +5,15 @@
 import { initIpc } from '@ui-tars/electron-ipc/main';
 import { StatusEnum, Conversation, Message } from '@ui-tars/shared/types';
 import { store } from '@main/store/create';
-import { runAgent } from '@main/services/runAgent';
 import { showWindow } from '@main/window/index';
-import { logger } from '@main/logger';
 
 import { closeScreenMarker } from '@main/window/ScreenMarker';
 import { GUIAgent } from '@ui-tars/sdk';
 import { Operator } from '@ui-tars/sdk/core';
 import { recordsService } from '@main/services/records/recordsService';
-import { SettingStore } from '@main/store/setting';
 import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
+import { executeAgentRun } from '@main/services/agentExecution';
+import { scheduledAgentTaskService } from '@main/services/scheduledAgentTaskService';
 
 const t = initIpc.create();
 
@@ -49,81 +48,36 @@ export const agentRoute = t.router({
   runAgent: t.procedure
     .input<{ sessionId: string; instructionTimingStartMs?: number }>()
     .handle(async ({ input }) => {
-    const { thinking } = store.getState();
-    if (thinking) {
-      return;
-    }
-
-    store.setState({
-      abortController: new AbortController(),
-      thinking: true,
-      errorMsg: null,
-    });
-
-    const instructions = store.getState().instructions || '';
-    const settings = SettingStore.getStore();
-
-    const recordsRun = await recordsService.beginLiveRun({
-      sessionId: input.sessionId,
-      sessionName: instructions,
-      sessionOperator: settings.operator,
-      instructionText: instructions,
-      instructionTimingStartMs: input.instructionTimingStartMs,
-    });
-
-    await knowledgeBaseService.beginLiveRun({
-      sessionId: input.sessionId,
-      instructionText: instructions,
-      operator: settings.operator,
-      startedAtMs: input.instructionTimingStartMs,
-      sharedRun: recordsRun
-        ? {
-            runId: recordsRun.runId,
-            runSeq: recordsRun.runSeq,
-          }
-        : undefined,
-    });
-
-    try {
-      await runAgent(store.setState, store.getState);
-    } catch (error) {
-      logger.error('[agentRoute.runAgent] uncaught error:', error);
-      store.setState({
-        ...store.getState(),
-        status: StatusEnum.ERROR,
-        errorMsg: error instanceof Error ? error.message : String(error),
+      await executeAgentRun({
+        sessionId: input.sessionId,
+        instructionTimingStartMs: input.instructionTimingStartMs,
       });
-    } finally {
-      store.setState({ thinking: false });
-
-      const { status, restUserData, errorMsg } = store.getState();
-      let errorJson: unknown = null;
-      if (errorMsg) {
-        try {
-          errorJson = JSON.parse(errorMsg);
-        } catch {
-          errorJson = { message: errorMsg };
-        }
-      }
-
-      await recordsService.endActiveRun({
-        status,
-        restUserData,
-        errorJson,
-        endedAtMs: Date.now(),
+    }),
+  scheduleAgentRun: t.procedure
+    .input<{
+      sessionId: string;
+      instruction: string;
+      sessionHistoryMessages?: Message[];
+    }>()
+    .handle(async ({ input }) => {
+      return scheduledAgentTaskService.createTask({
+        sessionId: input.sessionId,
+        instruction: input.instruction,
+        sessionHistoryMessages: input.sessionHistoryMessages,
       });
-
-      await knowledgeBaseService.endActiveRun({
-        status:
-          status === StatusEnum.ERROR
-            ? 'error'
-            : status === StatusEnum.USER_STOPPED
-              ? 'user_stopped'
-              : 'end',
-        endedAtMs: Date.now(),
+    }),
+  listScheduledAgentRuns: t.procedure
+    .input<{ sessionId?: string }>()
+    .handle(async ({ input }) => {
+      return scheduledAgentTaskService.listTasks({
+        sessionId: input.sessionId,
       });
-    }
-  }),
+    }),
+  cancelScheduledAgentRun: t.procedure
+    .input<{ taskId: string }>()
+    .handle(async ({ input }) => {
+      return scheduledAgentTaskService.cancelTask(input.taskId);
+    }),
   pauseRun: t.procedure.input<void>().handle(async () => {
     const guiAgent = GUIAgentManager.getInstance().getAgent();
     if (guiAgent instanceof GUIAgent) {
@@ -181,9 +135,16 @@ export const agentRoute = t.router({
       store.setState({ instructions: input.instructions });
     }),
   setMessages: t.procedure
-    .input<{ messages: Conversation[] }>()
+    .input<{ messages: Conversation[]; sessionId?: string }>()
     .handle(async ({ input }) => {
-      store.setState({ messages: input.messages });
+      store.setState({
+        messages: input.messages,
+        ...(input.sessionId != null
+          ? {
+              activeSessionId: input.sessionId,
+            }
+          : {}),
+      });
     }),
   setSessionHistoryMessages: t.procedure
     .input<{ messages: Message[] }>()
@@ -192,8 +153,10 @@ export const agentRoute = t.router({
     }),
   clearHistory: t.procedure.input<void>().handle(async () => {
     store.setState({
+      activeSessionId: '',
       status: StatusEnum.END,
       messages: [],
+      sessionHistoryMessages: [],
       thinking: false,
       errorMsg: null,
       instructions: '',

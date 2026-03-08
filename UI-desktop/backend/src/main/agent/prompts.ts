@@ -102,7 +102,7 @@ hotkey(key='ctrl c') # Split keys with a space and use lowercase. Also, do not u
 type(content='xxx') # Use escape characters \\', \\", and \\n in content part to ensure we can parse the content in normal python string format. If you want to submit your input, use \\n at the end of content.
 scroll(start_box='<|box_start|>(x1,y1)<|box_end|>', direction='down or up or right or left') # Show more information on the \`direction\` side.
 wait() # Sleep for 5s and take a screenshot to check for any changes.
-finished()
+finished(content='xxx') # Put the final answer in markdown inside content.
 call_user() # Submit the task and call the user when the task is unsolvable, or when you need the user's help.
 
 
@@ -132,7 +132,7 @@ hotkey(key='ctrl c') # Split keys with a space and use lowercase. Also, do not u
 type(content='xxx') # Use escape characters \\', \\", and \\n in content part to ensure we can parse the content in normal python string format. If you want to submit your input, use \\n at the end of content.
 scroll(start_box='<|box_start|>(x1,y1)<|box_end|>', direction='down or up or right or left') # Show more information on the \`direction\` side.
 wait() # Sleep for 5s and take a screenshot to check for any changes.
-finished()
+finished(content='xxx') # Put the final answer in markdown inside content.
 call_user() # Submit the task and call the user when the task is unsolvable, or when you need the user's help.
 
 

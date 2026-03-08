@@ -34,6 +34,7 @@ import { registerRealtimeAsrIpcHandlers } from './services/realtimeAsrIpc';
 import { realtimeAsrBridge } from './services/realtimeAsrBridge';
 import { recordsService } from './services/records/recordsService';
 import { knowledgeBaseService } from './services/kb/knowledgeBaseService';
+import { scheduledAgentTaskService } from './services/scheduledAgentTaskService';
 
 const { isProd } = env;
 
@@ -125,6 +126,7 @@ const initializeApp = async () => {
   logger.info('mainZustandBridge');
 
   const { unsubscribe } = registerIPCHandlers([mainWindow]);
+  scheduledAgentTaskService.init();
 
   app.on('window-all-closed', () => {
     logger.info('window-all-closed');
@@ -135,6 +137,7 @@ const initializeApp = async () => {
 
   app.on('before-quit', () => {
     logger.info('before-quit');
+    scheduledAgentTaskService.dispose();
     realtimeAsrBridge.dispose();
     knowledgeBaseService.dispose();
     recordsService.dispose().catch((error) => {

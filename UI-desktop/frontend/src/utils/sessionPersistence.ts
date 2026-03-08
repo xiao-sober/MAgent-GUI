@@ -7,6 +7,7 @@ import {
   type SessionItem,
   type SessionMetaInfo,
 } from '@renderer/db/session';
+import { mergeScheduledTaskMessages } from '@renderer/utils/scheduledTaskMessages';
 
 type RemoteSessionLike =
   | NonNullable<Awaited<ReturnType<typeof api.recordsGetSession>>>
@@ -85,6 +86,15 @@ async function tryGetRemoteSessionMessages(sessionId: string) {
   } catch (error) {
     console.error('recordsGetSessionMessages failed', error);
     return null;
+  }
+}
+
+async function tryListScheduledTasks(sessionId: string) {
+  try {
+    return await api.listScheduledAgentRuns({ sessionId });
+  } catch (error) {
+    console.error('listScheduledAgentRuns failed', error);
+    return [];
   }
 }
 
@@ -208,17 +218,23 @@ export async function updatePersistedSession(
 export async function loadPersistedSessionMessages(
   sessionId: string,
 ): Promise<ConversationWithSoM[]> {
-  const remoteMessages = await tryGetRemoteSessionMessages(sessionId);
-  if (remoteMessages !== null) {
-    await chatManager
-      .updateSessionMessages(sessionId, remoteMessages)
-      .catch((error) => {
-        console.error('cache remote session messages failed', error);
-      });
-    return remoteMessages;
-  }
+  const [remoteMessages, localMessages, scheduledTasks] = await Promise.all([
+    tryGetRemoteSessionMessages(sessionId),
+    chatManager.getSessionMessages(sessionId).catch((error) => {
+      console.error('getSessionMessages failed', error);
+      return null;
+    }),
+    tryListScheduledTasks(sessionId),
+  ]);
 
-  return (await chatManager.getSessionMessages(sessionId)) || [];
+  const baseMessages = remoteMessages ?? localMessages ?? [];
+  const mergedMessages = mergeScheduledTaskMessages(baseMessages, scheduledTasks);
+
+  await chatManager.updateSessionMessages(sessionId, mergedMessages).catch((error) => {
+    console.error('cache merged session messages failed', error);
+  });
+
+  return mergedMessages;
 }
 
 export async function cacheSessionMessages(

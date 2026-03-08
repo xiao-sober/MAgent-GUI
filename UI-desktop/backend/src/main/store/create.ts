@@ -13,6 +13,7 @@ export const store = createStore<AppState>(
     ({
       theme: 'light',
       restUserData: null,
+      activeSessionId: '',
       instructions: '',
       status: StatusEnum.INIT,
       sessionHistoryMessages: [],

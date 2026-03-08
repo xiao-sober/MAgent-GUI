@@ -2,6 +2,7 @@ import { MessageCirclePlus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { Badge } from '@renderer/components/ui/badge';
 import { Card } from '@renderer/components/ui/card';
 import {
   Tabs,
@@ -15,6 +16,7 @@ import { NavHeader } from '@renderer/components/Detail/NavHeader';
 import { ScrollArea } from '@renderer/components/ui/scroll-area';
 
 import { useStore } from '@renderer/hooks/useStore';
+import { useScheduledTasks } from '@renderer/hooks/useScheduledTasks';
 import { useSession } from '@renderer/hooks/useSession';
 import Prompts from '../../components/Prompts';
 import { IMAGE_PLACEHOLDER } from '@ui-tars/shared/constants';
@@ -36,6 +38,7 @@ import {
   checkVLMSettings,
   LocalSettingsDialog,
 } from '../../components/Settings/local';
+import ScheduledTasksPanel from '../../components/ScheduledTasksPanel';
 import { sleep } from '@ui-tars/shared/utils';
 import { Operator } from '@main/store/types';
 import {
@@ -69,7 +72,13 @@ const LocalOperator = () => {
   const navigate = useNavigate();
   const { setOpen } = useSidebar();
 
-  const { status, messages = [], thinking, errorMsg } = useStore();
+  const {
+    status,
+    messages = [],
+    thinking,
+    errorMsg,
+    activeSessionId,
+  } = useStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const messageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const suggestions: string[] = [];
@@ -93,6 +102,8 @@ const LocalOperator = () => {
   );
   const [isNavDialogOpen, setNavDialogOpen] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
+  const { activeTaskCount } = useScheduledTasks(state.sessionId);
+  const isSessionRunActive = activeSessionId === state.sessionId;
   const focusTargetKey = `${state.sessionId}:${state.focusRunId || ''}:${state.focusStepSeq || ''}`;
 
   useEffect(() => {
@@ -119,6 +130,10 @@ const LocalOperator = () => {
       return;
     }
 
+    if (activeSessionId !== state.sessionId) {
+      return;
+    }
+
     if (messages.length) {
       const existingMessagesSet = new Set(
         chatMessages.map(
@@ -139,6 +154,7 @@ const LocalOperator = () => {
     initId,
     state.sessionId,
     currentSessionId,
+    activeSessionId,
     chatMessages.length,
     messages.length,
   ]);
@@ -147,7 +163,7 @@ const LocalOperator = () => {
     setTimeout(() => {
       containerRef.current?.scrollIntoView(false);
     }, 100);
-  }, [messages, thinking, errorMsg]);
+  }, [chatMessages.length, isSessionRunActive, thinking, errorMsg]);
 
   useEffect(() => {
     setFocusedRun(null);
@@ -166,13 +182,17 @@ const LocalOperator = () => {
         if (cancelled) return;
         setFocusedRun(run ?? null);
         if (!run) {
-          setFocusNotice('Opened session, but the matched KB run is unavailable.');
+          setFocusNotice(
+            'Opened session, but the matched KB run is unavailable.',
+          );
         }
       })
       .catch((error) => {
         if (cancelled) return;
         console.error('recordsGetKnowledgeBaseRun failed', error);
-        setFocusNotice('Opened session, but the matched KB run could not be loaded.');
+        setFocusNotice(
+          'Opened session, but the matched KB run could not be loaded.',
+        );
       });
 
     return () => {
@@ -194,7 +214,10 @@ const LocalOperator = () => {
       return;
     }
 
-    const runStartIndex = findRunStartIndex(chatMessages, focusedRun.conversations);
+    const runStartIndex = findRunStartIndex(
+      chatMessages,
+      focusedRun.conversations,
+    );
     if (runStartIndex == null) {
       setFocusNotice(
         'Opened session, but the exact KB step could not be positioned in the merged history.',
@@ -204,7 +227,8 @@ const LocalOperator = () => {
     }
 
     const runMessageIndex =
-      findMatchedMessageIndex(focusedRun.conversations, state.focusStepSeq) ?? 0;
+      findMatchedMessageIndex(focusedRun.conversations, state.focusStepSeq) ??
+      0;
     const globalMessageIndex = runStartIndex + runMessageIndex;
     const bestImageIndex = findBestImageMessageIndex(
       chatMessages,
@@ -260,9 +284,10 @@ const LocalOperator = () => {
 
   // check status before nav
   const needsConfirm =
-    status === StatusEnum.RUNNING ||
-    status === StatusEnum.CALL_USER ||
-    status === StatusEnum.PAUSE;
+    isSessionRunActive &&
+    (status === StatusEnum.RUNNING ||
+      status === StatusEnum.CALL_USER ||
+      status === StatusEnum.PAUSE);
 
   const onNewChat = useCallback(async () => {
     const session = await createSession('新会话', {
@@ -414,8 +439,8 @@ const LocalOperator = () => {
             );
           })}
 
-          {thinking && <LoadingText text={'思考中...'} />}
-          {errorMsg && <ErrorMessage text={errorMsg} />}
+          {isSessionRunActive && thinking && <LoadingText text={'思考中...'} />}
+          {isSessionRunActive && errorMsg && <ErrorMessage text={errorMsg} />}
         </div>
       </ScrollArea>
     );
@@ -453,11 +478,25 @@ const LocalOperator = () => {
           <Tabs defaultValue="screenshot" className="flex-1">
             <TabsList>
               <TabsTrigger value="screenshot">屏幕截图</TabsTrigger>
+              <TabsTrigger value="tasks" className="gap-2">
+                定时任务
+                {activeTaskCount > 0 ? (
+                  <Badge variant="outline" className="px-1.5 py-0">
+                    {activeTaskCount}
+                  </Badge>
+                ) : null}
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="screenshot">
               <ImageGallery
                 messages={chatMessages}
                 selectImgIndex={selectImg}
+              />
+            </TabsContent>
+            <TabsContent value="tasks" className="h-full">
+              <ScheduledTasksPanel
+                sessionId={state.sessionId}
+                className="h-full"
               />
             </TabsContent>
           </Tabs>

@@ -27,6 +27,7 @@ import {
 import { UITarsModelConfig } from '@ui-tars/sdk/core';
 import { recordsService } from '@main/services/records/recordsService';
 import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
+import { createAgentInstructionPlan } from './instructionPlanner';
 
 const buildKbGuideBlock = (params: {
   language: 'zh' | 'en';
@@ -111,12 +112,17 @@ export const runAgent = async (
   assert(instructions, 'instructions is required');
 
   const language = settings.language ?? 'en';
+  const instructionPlan = createAgentInstructionPlan({
+    instruction: instructions,
+    language,
+  });
+  const executionInstruction = instructionPlan.executionInstruction;
 
   logger.info('settings.operator', settings.operator);
 
   // Kick off KB retrieval early (non-blocking). We'll await it before starting the model run.
   const kbGuidePromise = knowledgeBaseService
-    .search({ text: instructions, topK: 5 })
+    .search({ text: instructionPlan.taskInstruction, topK: 5 })
     .catch((error) => {
       logger.info('[KB][guide] search failed; continuing without guide', {
         error: error instanceof Error ? error.message : String(error),
@@ -315,7 +321,7 @@ export const runAgent = async (
   });
 
   GUIAgentManager.getInstance().setAgent(guiAgent);
-  UTIOService.getInstance().sendInstruction(instructions);
+  UTIOService.getInstance().sendInstruction(executionInstruction);
 
   const { sessionHistoryMessages } = getState();
   const sessionHistoryMessagesWithKbGuide = kbGuideBlock
@@ -333,7 +339,7 @@ export const runAgent = async (
   const startTime = Date.now();
 
   await guiAgent
-    .run(instructions, sessionHistoryMessagesWithKbGuide, modelAuthHdrs)
+    .run(executionInstruction, sessionHistoryMessagesWithKbGuide, modelAuthHdrs)
     .catch((e) => {
       logger.error('[runAgentLoop error]', e);
       setState({

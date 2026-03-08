@@ -27,11 +27,17 @@ import { cn } from '@renderer/utils';
 import { IMAGE_PLACEHOLDER } from '@ui-tars/shared/constants';
 import { ArrowRight, Loader2 } from 'lucide-react';
 
-type KbSearchResp = Awaited<ReturnType<typeof api.kbSearch>>;
-type KbSearchItem = KbSearchResp extends { results: (infer T)[] } ? T : never;
 type ReplayRun = NonNullable<
   Awaited<ReturnType<typeof api.recordsGetKnowledgeBaseRun>>
 >;
+
+export interface KnowledgeBaseReplaySelection {
+  doc_id?: string;
+  step_seq?: number | null;
+  score?: number | null;
+  instruction_text?: string;
+  assistant_summary?: string;
+}
 
 function formatMs(ms: number | null | undefined) {
   if (!ms) return '-';
@@ -83,7 +89,7 @@ function getOperatorLabel(operator: string | null | undefined) {
 
 type Props = {
   run: ReplayRun | null;
-  selectedResult: KbSearchItem | null;
+  selectedResult: KnowledgeBaseReplaySelection | null;
   loading: boolean;
   error: string | null;
   onOpenSession?: () => void;

@@ -15,6 +15,7 @@ import {
   SidebarMenuButton,
 } from '@renderer/components/ui/sidebar';
 import { DragArea } from '@renderer/components/Common/drag';
+import { useScheduledTasks } from '@renderer/hooks/useScheduledTasks';
 import { useSession } from '@renderer/hooks/useSession';
 
 import { NavHistory } from './nav-history';
@@ -38,16 +39,18 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   } = useSession();
   const navigate = useNavigate();
   const { openSettings } = useGlobalSettings();
-  const { status } = useStore();
+  const { status, activeSessionId } = useStore();
+  const { tasks: scheduledTasks } = useScheduledTasks();
   const [isNavDialogOpen, setNavDialogOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<
     'home' | 'kb' | { type: 'session'; id: string } | null
   >(null);
 
   const needsConfirm =
-    status === StatusEnum.RUNNING ||
-    status === StatusEnum.CALL_USER ||
-    status === StatusEnum.PAUSE;
+    activeSessionId === currentSessionId &&
+    (status === StatusEnum.RUNNING ||
+      status === StatusEnum.CALL_USER ||
+      status === StatusEnum.PAUSE);
 
   const goHome = useCallback(async () => {
     await navigate('/');
@@ -140,6 +143,20 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
     [currentSessionId, deleteSession, goHome],
   );
 
+  const scheduledTaskCounts = scheduledTasks.reduce<Record<string, number>>(
+    (acc, task) => {
+      if (
+        task.status === 'pending' ||
+        task.status === 'running' ||
+        task.status === 'needs_user'
+      ) {
+        acc[task.sessionId] = (acc[task.sessionId] || 0) + 1;
+      }
+      return acc;
+    },
+    {},
+  );
+
   return (
     <>
       <Sidebar
@@ -168,6 +185,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
           <NavHistory
             currentSessionId={currentSessionId}
             history={sessions}
+            scheduledTaskCounts={scheduledTaskCounts}
             onSessionClick={handleSessionClick}
             onSessionDelete={onSessionDelete}
           />

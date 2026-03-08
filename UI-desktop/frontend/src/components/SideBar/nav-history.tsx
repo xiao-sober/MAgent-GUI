@@ -22,6 +22,7 @@ import {
   SidebarGroup,
   SidebarMenu,
   SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -53,11 +54,13 @@ const getIcon = (operator: Operator, _isActive: boolean) => {
 export function NavHistory({
   currentSessionId,
   history,
+  scheduledTaskCounts,
   onSessionClick,
   onSessionDelete,
 }: {
   currentSessionId: string;
   history: SessionItem[];
+  scheduledTaskCounts: Record<string, number>;
   onSessionClick: (id: string) => void;
   onSessionDelete: (id: string) => void;
 }) {
@@ -120,6 +123,11 @@ export function NavHistory({
                         )}
                         <span className="max-w-38">{item.name}</span>
                       </SidebarMenuSubButton>
+                      {scheduledTaskCounts[item.id] ? (
+                        <SidebarMenuBadge>
+                          {scheduledTaskCounts[item.id]}
+                        </SidebarMenuBadge>
+                      ) : null}
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <SidebarMenuAction className="invisible group-hover/item:visible [&[data-state=open]]:visible mt-1">

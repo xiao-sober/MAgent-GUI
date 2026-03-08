@@ -4,15 +4,28 @@
  */
 import { toast } from 'sonner';
 
-import { Conversation } from '@ui-tars/shared/types';
+import type { ConversationWithSoM } from '@main/shared/types';
+import { Operator } from '@main/store/types';
+import { api } from '@renderer/api';
 import { getState } from '@renderer/hooks/useStore';
+import { useScheduledTaskStore } from '@renderer/store/scheduledTasks';
+import { createScheduledTaskPreviewMessages } from '@renderer/utils/scheduledTaskMessages';
+import { parseScheduledTaskIntent } from '@ui-tars/shared/utils';
+import { Conversation, Message } from '@ui-tars/shared/types';
 
 import { usePermissions } from './usePermissions';
 import { useSetting } from './useSetting';
-import { api } from '@renderer/api';
-import type { ConversationWithSoM } from '@main/shared/types';
-import { Message } from '@ui-tars/shared/types';
-import { Operator } from '@main/store/types';
+
+const formatScheduledTime = (executeAtMs: number) =>
+  new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(executeAtMs));
 
 const filterAndTransformWithMap = (
   history: ConversationWithSoM[],
@@ -62,7 +75,6 @@ const filterAndTransformWithMap = (
 };
 
 export const useRunAgent = () => {
-  // const dispatch = useDispatch();
   const { settings } = useSetting();
   const { ensurePermissions } = usePermissions();
 
@@ -74,7 +86,8 @@ export const useRunAgent = () => {
   ) => {
     const operator = settings.operator;
     if (
-      (operator === Operator.LocalBrowser || Operator.LocalComputer) &&
+      (operator === Operator.LocalBrowser ||
+        operator === Operator.LocalComputer) &&
       !(ensurePermissions?.accessibility && ensurePermissions?.screenCapture)
     ) {
       const permissionsText = [
@@ -84,7 +97,7 @@ export const useRunAgent = () => {
         .filter(Boolean)
         .join('、');
 
-      toast.warning(`请授予所需权限（${permissionsText}）`);
+      toast.warning(`请授予所需权限：${permissionsText}`);
       return;
     }
 
@@ -97,16 +110,48 @@ export const useRunAgent = () => {
         timing: { start: startedAtMs, end: startedAtMs, cost: 0 },
       },
     ];
-    const currentMessages = getState().messages;
-    console.log('initialMessages', initialMessages, currentMessages.length);
+    const currentState = getState();
+    const currentMessages =
+      currentState.activeSessionId === sessionId ? currentState.messages : [];
 
     const sessionHistory = filterAndTransformWithMap(history);
+    const scheduledIntent = parseScheduledTaskIntent(value);
 
-    // console.log('sessionHistory', sessionHistory);
+    if (scheduledIntent) {
+      const scheduledTask = await api.scheduleAgentRun({
+        sessionId,
+        instruction: value,
+        sessionHistoryMessages: sessionHistory,
+      });
+
+      const scheduledMessages =
+        createScheduledTaskPreviewMessages(scheduledTask) as Conversation[];
+
+      await Promise.all([
+        api.setInstructions({ instructions: value }),
+        api.setMessages({
+          sessionId,
+          messages: [...currentMessages, ...scheduledMessages],
+        }),
+        api.setSessionHistoryMessages({
+          messages: sessionHistory,
+        }),
+      ]);
+      void useScheduledTaskStore.getState().refreshTasks({ silent: true });
+
+      toast.success(
+        `已安排在 ${formatScheduledTime(scheduledTask.executeAtMs)} 执行`,
+      );
+      callback();
+      return;
+    }
 
     await Promise.all([
       api.setInstructions({ instructions: value }),
-      api.setMessages({ messages: [...currentMessages, ...initialMessages] }),
+      api.setMessages({
+        sessionId,
+        messages: [...currentMessages, ...initialMessages],
+      }),
       api.setSessionHistoryMessages({
         messages: sessionHistory,
       }),

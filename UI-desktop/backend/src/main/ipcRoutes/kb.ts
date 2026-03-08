@@ -6,6 +6,7 @@ import { initIpc } from '@ui-tars/electron-ipc/main';
 
 import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
 import { knowledgeBaseBridge } from '@main/services/kb/knowledgeBaseBridge';
+import { knowledgeBaseQaService } from '@main/services/kb/knowledgeBaseQaService';
 
 const t = initIpc.create();
 
@@ -61,8 +62,30 @@ export const kbRoute = t.router({
       });
     }),
 
+  kbAsk: t.procedure
+    .input<{
+      question: string;
+      imageBase64?: string;
+      imageMime?: string;
+      topK?: number;
+    }>()
+    .handle(async ({ input }) => {
+      const imageBase64 = input.imageBase64?.trim();
+      const imageMime = input.imageMime?.trim() || 'image/jpeg';
+      const imageDataUri = imageBase64
+        ? imageBase64.startsWith('data:')
+          ? imageBase64
+          : `data:${imageMime};base64,${imageBase64}`
+        : undefined;
+
+      return await knowledgeBaseQaService.ask({
+        question: input.question,
+        imageDataUri,
+        topK: input.topK,
+      });
+    }),
+
   kbRebuildIndex: t.procedure.input<void>().handle(async () => {
     return await knowledgeBaseService.rebuildIndex();
   }),
 });
-

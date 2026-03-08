@@ -3,11 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { create } from 'zustand';
-import {
-  type SessionItem,
-  type SessionMetaInfo,
-} from '@renderer/db/session';
+import { type SessionItem, type SessionMetaInfo } from '@renderer/db/session';
 import { api } from '@renderer/api';
+import { getState as getMainState } from '@renderer/hooks/useStore';
 import type { ConversationWithSoM } from '@main/shared/types';
 import { Operator } from '@main/store/types';
 import {
@@ -94,12 +92,17 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   createSession: async (name, meta = { operator: Operator.LocalComputer }) => {
     try {
-      await api.clearHistory();
+      if (!getMainState().thinking) {
+        await api.clearHistory();
+      }
 
       const newSession = await createPersistedSession(name, meta);
 
       set((state) => ({
-        sessions: [newSession, ...state.sessions.filter((s) => s.id !== newSession.id)],
+        sessions: [
+          newSession,
+          ...state.sessions.filter((s) => s.id !== newSession.id),
+        ],
         currentSessionId: newSession.id,
       }));
 
@@ -158,8 +161,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
           sessions: state.sessions.filter((session) => session.id !== id),
           currentSessionId:
             state.currentSessionId === id ? '' : state.currentSessionId,
-          chatMessages:
-            state.currentSessionId === id ? [] : state.chatMessages,
+          chatMessages: state.currentSessionId === id ? [] : state.chatMessages,
         }));
       }
       return deleted;
@@ -236,7 +238,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   deleteMessages: async (sessionId) => {
     try {
-      await api.clearHistory();
+      if (!getMainState().thinking) {
+        await api.clearHistory();
+      }
 
       const deleted = await clearPersistedSessionMessages(sessionId);
       if (deleted && sessionId === get().currentSessionId) {
@@ -258,7 +262,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
 
   setActiveSession: async (sessionId) => {
     try {
-      await api.clearHistory();
+      if (!getMainState().thinking) {
+        await api.clearHistory();
+      }
 
       set({ currentSessionId: sessionId });
       await get().getMessages(sessionId);

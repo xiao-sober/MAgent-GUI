@@ -9,10 +9,26 @@ const isMac = os.platform() === 'darwin';
 
 const ControlOrMeta = isMac ? 'Meta' : 'Control';
 
+const KEY_ALIAS_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\bpage\s+down\b/g, 'pagedown'],
+  [/\bpage\s+up\b/g, 'pageup'],
+  [/\barrow\s+up\b/g, 'arrowup'],
+  [/\barrow\s+down\b/g, 'arrowdown'],
+  [/\barrow\s+left\b/g, 'arrowleft'],
+  [/\barrow\s+right\b/g, 'arrowright'],
+  [/\bspace\s+bar\b/g, 'spacebar'],
+];
+
 export const KEY_MAPPINGS: Record<string, KeyInput> = {
   enter: 'Enter',
   tab: 'Tab',
   escape: 'Escape',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+  pgup: 'PageUp',
+  pgdn: 'PageDown',
   up: 'ArrowUp',
   down: 'ArrowDown',
   left: 'ArrowLeft',
@@ -115,5 +131,27 @@ export const KEY_MAPPINGS: Record<string, KeyInput> = {
   '|': '|',
   '~': '~',
   '`': '`',
+  space: ' ',
+  spacebar: ' ',
   ' ': ' ',
 };
+
+function tokenizeKeys(keyStr: string): string[] {
+  let normalized = keyStr.trim().toLowerCase();
+  for (const [pattern, replacement] of KEY_ALIAS_REPLACEMENTS) {
+    normalized = normalized.replace(pattern, replacement);
+  }
+
+  return normalized.split(/\s*\+\s*|\s+/).filter(Boolean);
+}
+
+export function resolveKeyInputs(keyStr: string): KeyInput[] {
+  return tokenizeKeys(keyStr).map((key) => {
+    const keyInput = KEY_MAPPINGS[key];
+    if (keyInput) {
+      return keyInput;
+    }
+
+    throw new Error(`Unsupported key: ${key}`);
+  });
+}
