@@ -199,6 +199,7 @@ MAGENT Desktop 仍然复用上游的 `@ui-tars/*` 包名（短期内不影响功
 ## 文档索引
 
 - `docs/quick-start.md`：从源码启动与基本使用
+- `docs/scheduled-tasks.md`：定时任务 / 延时执行能力说明
 - `docs/setting.md`：设置项说明（VLM/循环/报告等）
 - `docs/preset.md`：Preset 的导入/管理
 - `docs/sdk.md`：SDK（实验性）说明

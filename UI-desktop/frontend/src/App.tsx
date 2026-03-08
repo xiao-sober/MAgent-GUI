@@ -7,6 +7,7 @@ import { lazy, Suspense } from 'react';
 import { Toaster } from 'sonner';
 
 import { MainLayout } from './layouts/MainLayout';
+import { ScheduledTaskSync } from './components/ScheduledTaskSync';
 
 import './styles/globals.css';
 
@@ -40,6 +41,7 @@ export default function App() {
           offset={{ top: '48px' }}
           mobileOffset={{ top: '48px' }}
         />
+        <ScheduledTaskSync />
       </Suspense>
     </HashRouter>
   );

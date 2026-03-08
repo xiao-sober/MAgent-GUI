@@ -4,4 +4,5 @@
  */
 
 export * from './format';
+export * from './task-planning';
 export { default as sleep } from './sleep';

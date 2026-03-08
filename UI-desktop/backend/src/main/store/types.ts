@@ -24,6 +24,7 @@ export type NextAction =
 export type AppState = {
   theme: 'dark' | 'light';
   ensurePermissions: { screenCapture?: boolean; accessibility?: boolean };
+  activeSessionId: string;
   instructions: string | null;
   restUserData: Omit<GUIAgentData, 'status' | 'conversations'> | null;
   status: GUIAgentData['status'];
@@ -56,8 +57,7 @@ export const VLMProviderV2LegacyValueList = [
   'MAGENT Qwen-VL (OpenAI Compatible)',
 ] as const;
 
-export type VLMProviderV2Legacy =
-  (typeof VLMProviderV2LegacyValueList)[number];
+export type VLMProviderV2Legacy = (typeof VLMProviderV2LegacyValueList)[number];
 
 export const normalizeVLMProviderV2 = (
   provider?: string | null,

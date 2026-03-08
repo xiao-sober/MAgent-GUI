@@ -26,7 +26,7 @@ hotkey(key='')
 type(content='') #If you want to submit your input, use "\\n" at the end of \`content\`.
 scroll(start_box='[x1, y1, x2, y2]', direction='down or up or right or left')
 wait() #Sleep for 5s and take a screenshot to check for any changes.
-finished()
+finished(content='xxx') # Put the final answer in markdown inside content.
 call_user() # Submit the task and call the user when the task is unsolvable, or when you need the user's help.
 
 ## Note
@@ -61,7 +61,7 @@ hotkey(key='')
 type(content='') #If you want to submit your input, use "\\n" at the end of \`content\`.
 scroll(start_box='[x1, y1, x2, y2]', direction='down or up or right or left')
 wait() #Sleep for 5s and take a screenshot to check for any changes.
-finished()
+finished(content='xxx') # Put the final answer in markdown inside content.
 call_user() # Submit the task and call the user when the task is unsolvable, or when you need the user's help.
 `;
 
