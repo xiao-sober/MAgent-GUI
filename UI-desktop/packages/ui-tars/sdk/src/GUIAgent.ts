@@ -36,6 +36,35 @@ import {
 } from './constants';
 import { InternalServerError } from 'openai';
 
+const SENSITIVE_KEY_PATTERN = /api[-_]?key|authorization|token|secret/i;
+
+const redactSensitiveData = (
+  value: unknown,
+  seen = new WeakSet<object>(),
+): unknown => {
+  if (value == null || typeof value !== 'object') {
+    return value;
+  }
+
+  if (seen.has(value)) {
+    return '[Circular]';
+  }
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSensitiveData(item, seen));
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      SENSITIVE_KEY_PATTERN.test(key)
+        ? '<redacted>'
+        : redactSensitiveData(item, seen),
+    ]),
+  );
+};
+
 export class GUIAgent<T extends Operator> extends BaseGUIAgent<
   GUIAgentConfig<T>
 > {
@@ -109,7 +138,7 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
     );
 
     logger.info(
-      `[GUIAgent] run:\nsystem prompt: ${this.systemPrompt},\nmodel version: ${this.uiTarsVersion},\nmodel config: ${JSON.stringify(this.model)}`,
+      `[GUIAgent] run:\nsystem prompt: ${this.systemPrompt},\nmodel version: ${this.uiTarsVersion},\nmodel config: ${JSON.stringify(redactSensitiveData(this.model))}`,
     );
 
     let loopCnt = 0;
@@ -182,12 +211,18 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
         loopCnt += 1;
         const start = Date.now();
 
+        const screenshotStart = Date.now();
         const snapshot = await asyncRetry(() => operator.screenshot(), {
           retries: retry?.screenshot?.maxRetries ?? 0,
-          minTimeout: 5000,
+          minTimeout: retry?.screenshot?.minTimeout ?? 2000,
           onRetry: retry?.screenshot?.onRetry,
         });
+        logger.info(
+          '[GUIAgent][timing] operator.screenshot costMs:',
+          Date.now() - screenshotStart,
+        );
 
+        const imageDecodeStart = Date.now();
         const { width, height, mime } = await Jimp.fromBuffer(
           Buffer.from(replaceBase64Prefix(snapshot.base64), 'base64'),
         ).catch((e) => {
@@ -198,6 +233,10 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
             mime: '',
           };
         });
+        logger.info(
+          '[GUIAgent][timing] screenshot.decode costMs:',
+          Date.now() - imageDecodeStart,
+        );
 
         const isValidImage = !!(snapshot?.base64 && width && height);
 
@@ -258,6 +297,7 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
           },
           previousResponseId,
         };
+        const modelInvokeStart = Date.now();
         const {
           prediction,
           parsedPredictions,
@@ -294,9 +334,13 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
           },
           {
             retries: retry?.model?.maxRetries ?? 0,
-            minTimeout: 1000 * 30,
+            minTimeout: retry?.model?.minTimeout ?? 5000,
             onRetry: retry?.model?.onRetry,
           },
+        );
+        logger.info(
+          '[GUIAgent][timing] model.invoke wallCostMs:',
+          Date.now() - modelInvokeStart,
         );
 
         // responseId shouldn't be assigned to null or undefined
@@ -380,6 +424,7 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
               parsedPrediction.action_type,
             );
             // TODO: pass executeOutput to onData
+            const executeStart = Date.now();
             const executeOutput = await asyncRetry(
               () =>
                 operator.execute({
@@ -392,7 +437,7 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
                 }),
               {
                 retries: retry?.execute?.maxRetries ?? 0,
-                minTimeout: 5000,
+                minTimeout: retry?.execute?.minTimeout ?? 1000,
                 onRetry: retry?.execute?.onRetry,
               },
             ).catch((e) => {
@@ -404,6 +449,10 @@ export class GUIAgent<T extends Operator> extends BaseGUIAgent<
                   e,
                 ),
               });
+            });
+            logger.info('[GUIAgent][timing] operator.execute costMs:', {
+              actionType,
+              costMs: Date.now() - executeStart,
             });
 
             if (executeOutput && executeOutput?.status) {

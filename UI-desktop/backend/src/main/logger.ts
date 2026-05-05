@@ -7,6 +7,10 @@ import path from 'node:path';
 import { BrowserWindow, app, dialog, shell } from 'electron';
 import log from 'electron-log';
 
+import { configureUserDataPath } from './userDataPath';
+
+configureUserDataPath();
+
 export const logger = log.scope('main');
 log.initialize();
 

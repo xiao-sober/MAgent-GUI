@@ -26,18 +26,18 @@
   },
   "exports": {
     ".": {
-      "import": "./dist/index.mjs",
       "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
       "require": "./dist/index.js"
     },
     "./core": {
-      "import": "./dist/core.mjs",
       "types": "./dist/core.d.ts",
+      "import": "./dist/core.mjs",
       "require": "./dist/core.js"
     },
     "./constants": {
-      "import": "./dist/constants.mjs",
       "types": "./dist/constants.d.ts",
+      "import": "./dist/constants.mjs",
       "require": "./dist/constants.js"
     }
   },

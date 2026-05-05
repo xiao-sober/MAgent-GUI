@@ -93,9 +93,12 @@ def _init_schema(conn: sqlite3.Connection) -> None:
           session_id TEXT,
           run_id TEXT,
           step_seq INTEGER,
+          step_seq_start INTEGER,
+          step_seq_end INTEGER,
           run_started_at_ms INTEGER,
           instruction_text TEXT,
           assistant_summary TEXT,
+          context_text TEXT,
           actions_json TEXT,
           before_image_rel_path TEXT,
           before_image_mime TEXT,
@@ -110,6 +113,27 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         ON kb_doc (session_id, run_id, step_seq)
         """
     )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS idx_kb_doc_type
+        ON kb_doc (doc_type)
+        """
+    )
+    conn.commit()
+
+
+def _ensure_kb_doc_columns(conn: sqlite3.Connection) -> None:
+    rows = conn.execute("PRAGMA table_info(kb_doc)").fetchall()
+    existing_cols = {str(row[1]) for row in rows}
+    desired_cols = {
+        "step_seq_start": "INTEGER",
+        "step_seq_end": "INTEGER",
+        "context_text": "TEXT",
+    }
+    for col_name, col_type in desired_cols.items():
+        if col_name in existing_cols:
+            continue
+        conn.execute(f"ALTER TABLE kb_doc ADD COLUMN {col_name} {col_type}")
     conn.commit()
 
 
@@ -152,17 +176,30 @@ def _read_jsonl(path: Path) -> Iterable[dict]:
                 continue
 
 
-def _build_text_for_step(step: dict) -> str:
+def _build_text_for_doc(doc: dict) -> str:
     parts: list[str] = []
-    instruction = (step.get("instruction_text") or "").strip()
+    instruction = (doc.get("instruction_text") or "").strip()
     if instruction:
         parts.append(f"Instruction: {instruction}")
 
-    summary = (step.get("assistant_summary") or "").strip()
+    context_text = (doc.get("context_text") or "").strip()
+    if context_text:
+        parts.append(f"Previous Context: {context_text}")
+
+    doc_type = (doc.get("doc_type") or "step").strip() or "step"
+    step_seq_start = doc.get("step_seq_start")
+    step_seq_end = doc.get("step_seq_end")
+    if doc_type == "chunk":
+        if isinstance(step_seq_start, int) and isinstance(step_seq_end, int):
+            parts.append(f"Semantic Segment: steps {step_seq_start} to {step_seq_end}")
+        elif isinstance(doc.get("step_seq"), int):
+            parts.append(f"Semantic Segment: step {int(doc['step_seq'])}")
+
+    summary = (doc.get("assistant_summary") or "").strip()
     if summary:
         parts.append(f"Assistant: {summary}")
 
-    actions = step.get("actions")
+    actions = doc.get("actions")
     if isinstance(actions, list) and actions:
         action_types: list[str] = []
         for a in actions:
@@ -337,6 +374,7 @@ class KnowledgeBaseIndexer:
         self.sqlite_path = self.dirs["index"] / "kb.sqlite"
         self.conn = _connect_sqlite(self.sqlite_path)
         _init_schema(self.conn)
+        _ensure_kb_doc_columns(self.conn)
 
         # Persist config in meta.
         _set_meta(self.conn, "embed.model", self.model)
@@ -377,14 +415,14 @@ class KnowledgeBaseIndexer:
             """
             INSERT INTO kb_doc (
               doc_id, int_id, doc_type,
-              session_id, run_id, step_seq, run_started_at_ms,
-              instruction_text, assistant_summary, actions_json,
+              session_id, run_id, step_seq, step_seq_start, step_seq_end, run_started_at_ms,
+              instruction_text, assistant_summary, context_text, actions_json,
               before_image_rel_path, before_image_mime, som_rel_path,
               created_at_ms
             ) VALUES (
               ?, ?, ?,
+              ?, ?, ?, ?, ?, ?,
               ?, ?, ?, ?,
-              ?, ?, ?,
               ?, ?, ?,
               ?
             )
@@ -392,13 +430,16 @@ class KnowledgeBaseIndexer:
             (
                 step.get("doc_id"),
                 int_id,
-                "step",
+                step.get("doc_type") or "step",
                 step.get("session_id"),
                 step.get("run_id"),
                 step.get("step_seq"),
+                step.get("step_seq_start"),
+                step.get("step_seq_end"),
                 step.get("run_started_at_ms"),
                 step.get("instruction_text"),
                 step.get("assistant_summary"),
+                step.get("context_text"),
                 json.dumps(step.get("actions"), ensure_ascii=False) if step.get("actions") is not None else None,
                 step.get("before_image_rel_path"),
                 step.get("before_image_mime"),
@@ -411,16 +452,19 @@ class KnowledgeBaseIndexer:
     def ingest_run(self, run_dir: str) -> dict:
         run_path = Path(run_dir).resolve()
         steps_path = run_path / "steps.jsonl"
+        chunks_path = run_path / "chunks.jsonl"
         ingested = 0
 
-        for step in _read_jsonl(steps_path):
+        docs = [*_read_jsonl(chunks_path), *_read_jsonl(steps_path)]
+
+        for step in docs:
             doc_id = step.get("doc_id")
             if not isinstance(doc_id, str) or not doc_id:
                 continue
             if _doc_exists(self.conn, doc_id):
                 continue
 
-            text = _build_text_for_step(step)
+            text = _build_text_for_doc(step)
             before_rel = step.get("before_image_rel_path")
             before_mime = step.get("before_image_mime") or "image/jpeg"
             image_data_uri: str | None = None
@@ -461,23 +505,34 @@ class KnowledgeBaseIndexer:
 
         return {"ingested": ingested}
 
-    def search(self, text: str, image_data_uri: str | None, top_k: int) -> dict:
+    def search(
+        self,
+        text: str,
+        image_data_uri: str | None,
+        top_k: int,
+        doc_types: list[str] | None = None,
+    ) -> dict:
         q_text = (text or "").strip()
         q_img = image_data_uri.strip() if isinstance(image_data_uri, str) and image_data_uri.strip() else None
         if not q_text and not q_img:
+            return {"results": []}
+        if self._doc_count() <= 0:
             return {"results": []}
 
         vec = self.embedder.embed_fused(q_text if q_text else None, q_img)
 
         k = max(1, min(int(top_k or 10), 50))
-        ids, dists = self.hnsw.knn(vec, k=k)
+        doc_count = self._doc_count()
+        candidate_k = min(max(k * 8, 32), doc_count)
+        ids, dists = self.hnsw.knn(vec, k=candidate_k)
+        allowed_doc_types = {str(doc_type).strip() for doc_type in (doc_types or []) if str(doc_type).strip()}
 
         results: list[dict] = []
         for int_id, dist in zip(ids, dists):
             row = self.conn.execute(
                 """
-                SELECT doc_id, session_id, run_id, step_seq, run_started_at_ms,
-                       instruction_text, assistant_summary,
+                SELECT doc_id, doc_type, session_id, run_id, step_seq, step_seq_start, step_seq_end, run_started_at_ms,
+                       instruction_text, assistant_summary, context_text,
                        before_image_rel_path, before_image_mime, som_rel_path,
                        actions_json
                 FROM kb_doc
@@ -488,10 +543,12 @@ class KnowledgeBaseIndexer:
             ).fetchone()
             if not row:
                 continue
+            if allowed_doc_types and str(row[1] or "") not in allowed_doc_types:
+                continue
 
             score = 1.0 - float(dist)  # cosine distance -> similarity
             action_types: list[str] = []
-            actions_json = row[10]
+            actions_json = row[14]
             if isinstance(actions_json, str) and actions_json:
                 try:
                     actions = json.loads(actions_json)
@@ -506,19 +563,25 @@ class KnowledgeBaseIndexer:
             results.append(
                 {
                     "doc_id": row[0],
-                    "session_id": row[1],
-                    "run_id": row[2],
-                    "step_seq": row[3],
-                    "run_started_at_ms": row[4],
-                    "instruction_text": row[5],
-                    "assistant_summary": row[6],
-                    "before_image_rel_path": row[7],
-                    "before_image_mime": row[8],
-                    "som_rel_path": row[9],
+                    "doc_type": row[1],
+                    "session_id": row[2],
+                    "run_id": row[3],
+                    "step_seq": row[4],
+                    "step_seq_start": row[5],
+                    "step_seq_end": row[6],
+                    "run_started_at_ms": row[7],
+                    "instruction_text": row[8],
+                    "assistant_summary": row[9],
+                    "context_text": row[10],
+                    "before_image_rel_path": row[11],
+                    "before_image_mime": row[12],
+                    "som_rel_path": row[13],
                     "action_types": action_types,
                     "score": score,
                 }
             )
+            if len(results) >= k:
+                break
 
         return {"results": results}
 
@@ -600,7 +663,18 @@ def main() -> int:
                 text = cmd.get("text") or ""
                 image_data_uri = cmd.get("image_data_uri")
                 top_k = cmd.get("top_k") or 10
-                result = indexer.search(str(text), image_data_uri if isinstance(image_data_uri, str) else None, int(top_k))
+                doc_types = cmd.get("doc_types")
+                normalized_doc_types = (
+                    [str(item).strip() for item in doc_types if str(item).strip()]
+                    if isinstance(doc_types, list)
+                    else None
+                )
+                result = indexer.search(
+                    str(text),
+                    image_data_uri if isinstance(image_data_uri, str) else None,
+                    int(top_k),
+                    normalized_doc_types,
+                )
                 _emit({"id": cmd_id, "ok": True, "result": result})
             elif cmd_type == "rebuild":
                 result = indexer.rebuild()

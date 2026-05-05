@@ -222,12 +222,18 @@ export class KnowledgeBaseBridge {
     return await this.request<{ ok: true }>({ type: 'reset_index' }, 60_000);
   }
 
-  async search(params: { text: string; image_data_uri?: string; top_k?: number }) {
+  async search(params: {
+    text: string;
+    image_data_uri?: string;
+    top_k?: number;
+    doc_types?: string[];
+  }) {
     return await this.request<{ results: any[] }>({
       type: 'search',
       text: params.text,
       image_data_uri: params.image_data_uri,
       top_k: params.top_k,
+      doc_types: params.doc_types,
     }, 60_000);
   }
 

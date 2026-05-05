@@ -43,6 +43,13 @@ export const startMinimized = process.env.START_MINIMIZED;
 export const rendererUrl = process.env.ELECTRON_RENDERER_URL;
 export const isE2eTest = process.env.CI === 'e2e';
 
+// Electron user data: browser storage, IndexedDB, logs, ElectronStore files.
+export const userDataDir =
+  process.env.MAGENT_USER_DATA_DIR ||
+  (process.platform === 'win32'
+    ? 'E:\\MAgentData\\magent-desktop'
+    : undefined);
+
 export const vlmProvider = process.env.VLM_PROVIDER;
 export const vlmBaseUrl = process.env.VLM_BASE_URL;
 export const vlmApiKey = process.env.VLM_API_KEY;

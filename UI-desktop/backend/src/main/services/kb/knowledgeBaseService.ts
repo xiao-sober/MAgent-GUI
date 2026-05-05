@@ -6,6 +6,7 @@ import { shell } from 'electron';
 import { logger } from '@main/logger';
 import * as env from '@main/env';
 import type { ConversationWithSoM } from '@main/shared/types';
+import type { PredictionParsed } from '@ui-tars/shared/types';
 
 import {
   buildArtifactRelPath,
@@ -32,6 +33,51 @@ type KBRunStatus = 'running' | 'end' | 'error' | 'user_stopped';
 type SharedRunRef = {
   runId: string;
   runSeq: number;
+};
+
+type KBConversationDoc = {
+  seq_in_run: number;
+  role: 'human' | 'gpt';
+  value_text: string;
+  value_is_image: boolean;
+  timing: {
+    start: number;
+    end: number;
+    cost: number;
+  } | null;
+  screenshot_context: Record<string, unknown> | null;
+  screenshot_mime: string | null;
+  screenshot_rel_path: string | null;
+  som_rel_path: string | null;
+  prediction_parsed: PredictionParsed[] | null;
+  created_at_ms: number;
+};
+
+type KBStepDoc = {
+  doc_id: string;
+  doc_type?: 'step' | 'chunk';
+  session_id: string;
+  run_id: string;
+  run_dir_rel: string;
+  run_started_at_ms: number;
+  operator: string;
+  instruction_text: string;
+  step_seq: number;
+  step_seq_start?: number;
+  step_seq_end?: number;
+  assistant_summary: string;
+  actions: PredictionParsed[];
+  before_image_rel_path: string | null;
+  before_image_mime: string | null;
+  som_rel_path: string | null;
+  screenshot_context: Record<string, unknown> | null;
+  timing: {
+    start: number;
+    end: number;
+    cost: number;
+  } | null;
+  context_text?: string | null;
+  created_at_ms: number;
 };
 
 export type KnowledgeBaseStatus = {
@@ -78,6 +124,19 @@ type ActiveRun = {
   };
 };
 
+const MIN_STEPS_PER_CHUNK = 2;
+const MAX_STEPS_PER_CHUNK = 4;
+const MAX_CHUNK_SUMMARY_LENGTH = 900;
+const PHASE_TRANSITIONS_THAT_SPLIT = new Set([
+  'terminal',
+  'navigate->input',
+  'navigate->inspect',
+  'input->inspect',
+  'input->navigate',
+  'inspect->input',
+  'confirm->navigate',
+]);
+
 function toRelPath(rootDir: string, absPath: string) {
   return path.relative(rootDir, absPath).replace(/\\/g, '/');
 }
@@ -103,6 +162,28 @@ async function writeJsonl(filePath: string, items: unknown[]) {
   await fs.writeFile(filePath, body, 'utf8');
 }
 
+async function readJsonl<T>(filePath: string) {
+  const raw = await fs.readFile(filePath, 'utf8').catch(() => '');
+  if (!raw.trim()) {
+    return [] as T[];
+  }
+
+  const rows: T[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      rows.push(JSON.parse(trimmed) as T);
+    } catch (error) {
+      logger.warn('[KB] skip invalid JSONL line', {
+        filePath,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return rows;
+}
+
 function toRecordsArtifactRef(relPath: string) {
   return `${RECORDS_ARTIFACT_REF_PREFIX}${relPath.replace(/\\/g, '/')}`;
 }
@@ -125,6 +206,269 @@ function resolveArtifactRef(rootDir: string, relPath: string) {
     throw new Error('Invalid relPath');
   }
   return absPath;
+}
+
+function normalizeText(value: string | null | undefined) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncateText(value: string, maxLength: number) {
+  const normalized = normalizeText(value);
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+function extractActionTypes(actions: unknown) {
+  if (!Array.isArray(actions)) {
+    return [] as string[];
+  }
+
+  return actions
+    .map((action) => {
+      if (!action || typeof action !== 'object') {
+        return '';
+      }
+      return normalizeText((action as Record<string, unknown>).action_type as string);
+    })
+    .filter(Boolean);
+}
+
+function inferChunkPhase(step: KBStepDoc) {
+  const actionTypes = new Set(extractActionTypes(step.actions));
+  const summary = normalizeText(step.assistant_summary).toLowerCase();
+
+  if (actionTypes.has('finished') || actionTypes.has('call_user')) {
+    return 'terminal';
+  }
+
+  if (
+    actionTypes.has('type') ||
+    actionTypes.has('select') ||
+    actionTypes.has('hotkey') ||
+    actionTypes.has('drag')
+  ) {
+    return 'input';
+  }
+
+  if (actionTypes.has('scroll') || actionTypes.has('hover')) {
+    return 'inspect';
+  }
+
+  if (
+    actionTypes.has('click') ||
+    actionTypes.has('double_click') ||
+    actionTypes.has('right_click')
+  ) {
+    if (
+      /(open|enter|goto|go to|navigate|switch|tab|page|打开|进入|跳转|切换|页面|菜单|窗口)/i.test(
+        summary,
+      )
+    ) {
+      return 'navigate';
+    }
+    if (/(save|submit|confirm|apply|保存|提交|确认|应用)/i.test(summary)) {
+      return 'confirm';
+    }
+    return 'interact';
+  }
+
+  return 'generic';
+}
+
+function getStepTimestamp(step: KBStepDoc) {
+  return (
+    step.timing?.end ??
+    step.timing?.start ??
+    step.created_at_ms ??
+    step.run_started_at_ms ??
+    0
+  );
+}
+
+function buildStepContextMap(conversations: KBConversationDoc[]) {
+  const contextByStep = new Map<number, string>();
+  let lastHuman = '';
+  let currentStep = 0;
+
+  for (const conversation of conversations) {
+    if (
+      conversation.role === 'human' &&
+      !conversation.value_is_image &&
+      normalizeText(conversation.value_text) &&
+      conversation.value_text !== '<image>'
+    ) {
+      lastHuman = normalizeText(conversation.value_text);
+    }
+
+    if (
+      conversation.role === 'gpt' &&
+      Array.isArray(conversation.prediction_parsed) &&
+      conversation.prediction_parsed.length > 0
+    ) {
+      currentStep += 1;
+      if (lastHuman) {
+        contextByStep.set(currentStep, lastHuman);
+      }
+    }
+  }
+
+  return contextByStep;
+}
+
+function buildChunkSummary(steps: KBStepDoc[]) {
+  const summaries = [
+    ...new Set(
+      steps
+        .map((step) => normalizeText(step.assistant_summary))
+        .filter(Boolean)
+        .slice(0, 8),
+    ),
+  ];
+  if (!summaries.length) {
+    const actionSummary = [
+      ...new Set(
+        steps.flatMap((step) => extractActionTypes(step.actions)).filter(Boolean),
+      ),
+    ].join(' -> ');
+    return truncateText(actionSummary, MAX_CHUNK_SUMMARY_LENGTH);
+  }
+
+  return truncateText(
+    summaries.join(' -> '),
+    MAX_CHUNK_SUMMARY_LENGTH,
+  );
+}
+
+function pickRepresentativeStep(steps: KBStepDoc[]) {
+  return (
+    [...steps]
+      .reverse()
+      .find(
+        (step) =>
+          !!step.som_rel_path ||
+          !!step.before_image_rel_path ||
+          normalizeText(step.assistant_summary),
+      ) || steps[steps.length - 1]
+  );
+}
+
+function shouldSplitSemanticChunk(currentSteps: KBStepDoc[], nextStep?: KBStepDoc) {
+  const lastStep = currentSteps[currentSteps.length - 1];
+  if (!lastStep) {
+    return false;
+  }
+
+  if (!nextStep) {
+    return true;
+  }
+
+  if (currentSteps.length >= MAX_STEPS_PER_CHUNK) {
+    return true;
+  }
+
+  if (currentSteps.length < MIN_STEPS_PER_CHUNK) {
+    return false;
+  }
+
+  const gapMs = Math.abs(getStepTimestamp(nextStep) - getStepTimestamp(lastStep));
+  if (gapMs > 45_000) {
+    return true;
+  }
+
+  const currentSummarySize = currentSteps.reduce(
+    (sum, step) => sum + normalizeText(step.assistant_summary).length,
+    0,
+  );
+  if (currentSummarySize > 720) {
+    return true;
+  }
+
+  const lastPhase = inferChunkPhase(lastStep);
+  const nextPhase = inferChunkPhase(nextStep);
+  if (lastPhase === 'terminal') {
+    return true;
+  }
+
+  if (
+    lastPhase !== nextPhase &&
+    PHASE_TRANSITIONS_THAT_SPLIT.has(`${lastPhase}->${nextPhase}`)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function buildChunkDocs(params: {
+  conversations: KBConversationDoc[];
+  steps: KBStepDoc[];
+}) {
+  const steps = [...params.steps].sort((left, right) => left.step_seq - right.step_seq);
+  if (!steps.length) {
+    return [] as KBStepDoc[];
+  }
+
+  const contextByStep = buildStepContextMap(params.conversations);
+  const chunkDocs: KBStepDoc[] = [];
+  let bucket: KBStepDoc[] = [];
+
+  const pushChunk = (stepsInChunk: KBStepDoc[]) => {
+    if (!stepsInChunk.length) {
+      return;
+    }
+
+    const firstStep = stepsInChunk[0]!;
+    const lastStep = stepsInChunk[stepsInChunk.length - 1]!;
+    const representativeStep = pickRepresentativeStep(stepsInChunk);
+    const startStepSeq = firstStep.step_seq;
+    const endStepSeq = lastStep.step_seq;
+
+    chunkDocs.push({
+      doc_id: `chunk:${firstStep.session_id}:${firstStep.run_id}:${startStepSeq}-${endStepSeq}`,
+      doc_type: 'chunk',
+      session_id: firstStep.session_id,
+      run_id: firstStep.run_id,
+      run_dir_rel: firstStep.run_dir_rel,
+      run_started_at_ms: firstStep.run_started_at_ms,
+      operator: firstStep.operator,
+      instruction_text: firstStep.instruction_text,
+      step_seq: startStepSeq,
+      step_seq_start: startStepSeq,
+      step_seq_end: endStepSeq,
+      assistant_summary: buildChunkSummary(stepsInChunk),
+      actions: stepsInChunk
+        .flatMap((step) => (Array.isArray(step.actions) ? step.actions : []))
+        .slice(0, 24),
+      before_image_rel_path: representativeStep.before_image_rel_path,
+      before_image_mime: representativeStep.before_image_mime,
+      som_rel_path: representativeStep.som_rel_path,
+      screenshot_context: representativeStep.screenshot_context ?? null,
+      timing: representativeStep.timing ?? null,
+      context_text: contextByStep.get(startStepSeq) || '',
+      created_at_ms: representativeStep.created_at_ms ?? nowMs(),
+    });
+  };
+
+  for (let index = 0; index < steps.length; index += 1) {
+    const step = steps[index]!;
+    const nextStep = steps[index + 1];
+    bucket.push(step);
+
+    if (shouldSplitSemanticChunk(bucket, nextStep)) {
+      pushChunk(bucket);
+      bucket = [];
+    }
+  }
+
+  if (bucket.length) {
+    pushChunk(bucket);
+  }
+
+  return chunkDocs;
 }
 
 export class KnowledgeBaseService {
@@ -268,9 +612,7 @@ export class KnowledgeBaseService {
       updated_at_ms: nowMs(),
     });
 
-    await writeJsonl(
-      path.join(runDir, 'conversations.jsonl'),
-      run.conversations.map((conversation) => ({
+    const conversationDocs = run.conversations.map((conversation) => ({
         seq_in_run: conversation.seqInRun,
         role: conversation.role,
         value_text: conversation.valueIsImage
@@ -288,13 +630,13 @@ export class KnowledgeBaseService {
           : null,
         prediction_parsed: conversation.predictionParsed,
         created_at_ms: conversation.createdAtMs,
-      })),
-    );
+      })) satisfies KBConversationDoc[];
 
-    await writeJsonl(
-      path.join(runDir, 'steps.jsonl'),
-      run.steps.map((step) => ({
+    await writeJsonl(path.join(runDir, 'conversations.jsonl'), conversationDocs);
+
+    const stepDocs = run.steps.map((step) => ({
         doc_id: step.docId,
+        doc_type: 'step',
         session_id: step.sessionId,
         run_id: step.runId,
         run_dir_rel: runDirRel,
@@ -314,7 +656,15 @@ export class KnowledgeBaseService {
         screenshot_context: step.screenshotContext,
         timing: step.timing,
         created_at_ms: step.createdAtMs,
-      })),
+      })) satisfies KBStepDoc[];
+
+    await writeJsonl(path.join(runDir, 'steps.jsonl'), stepDocs);
+    await writeJsonl(
+      path.join(runDir, 'chunks.jsonl'),
+      buildChunkDocs({
+        conversations: conversationDocs,
+        steps: stepDocs,
+      }),
     );
 
     return runDir;
@@ -390,6 +740,7 @@ export class KnowledgeBaseService {
       const conversationsPath = path.join(runDir, 'conversations.jsonl');
       await fs.writeFile(conversationsPath, '', 'utf8');
       await fs.writeFile(path.join(runDir, 'steps.jsonl'), '', 'utf8');
+      await fs.writeFile(path.join(runDir, 'chunks.jsonl'), '', 'utf8');
       await appendJsonl(conversationsPath, {
         seq_in_run: 1,
         role: 'human',
@@ -541,6 +892,7 @@ export class KnowledgeBaseService {
 
           await appendJsonl(stepsPath, {
             doc_id: `step:${run.sessionId}:${run.runId}:${stepSeq}`,
+            doc_type: 'step',
             session_id: run.sessionId,
             run_id: run.runId,
             run_dir_rel: toRelPath(rootDir, run.runDir),
@@ -560,6 +912,46 @@ export class KnowledgeBaseService {
         }
       }
     });
+  }
+
+  private async materializeLocalRunChunks(runDir: string) {
+    const conversations = await readJsonl<KBConversationDoc>(
+      path.join(runDir, 'conversations.jsonl'),
+    );
+    const steps = await readJsonl<KBStepDoc>(path.join(runDir, 'steps.jsonl'));
+    const normalizedSteps = steps.map((step) => ({
+      ...step,
+      doc_type: step.doc_type || 'step',
+    }));
+
+    await writeJsonl(
+      path.join(runDir, 'chunks.jsonl'),
+      buildChunkDocs({
+        conversations,
+        steps: normalizedSteps,
+      }),
+    );
+  }
+
+  private async collectRunDirs(rootDir: string): Promise<string[]> {
+    const runDirs: string[] = [];
+
+    const walk = async (dirPath: string): Promise<void> => {
+      const entries = await fs.readdir(dirPath, { withFileTypes: true }).catch(() => []);
+      for (const entry of entries) {
+        const absPath = path.join(dirPath, entry.name);
+        if (entry.isDirectory()) {
+          await walk(absPath);
+          continue;
+        }
+        if (entry.isFile() && entry.name === 'steps.jsonl') {
+          runDirs.push(path.dirname(absPath));
+        }
+      }
+    };
+
+    await walk(rootDir);
+    return runDirs;
   }
 
   public async endActiveRun(params: {
@@ -586,6 +978,15 @@ export class KnowledgeBaseService {
       logger.error('[KB] endActiveRun update run.json failed:', error);
     }
 
+    if (!run.sharedRun) {
+      try {
+        await this.materializeLocalRunChunks(run.runDir);
+      } catch (error) {
+        this.setLastError(error);
+        logger.error('[KB] materialize local chunks failed', error);
+      }
+    }
+
     if (!env.kbAutoLearn) return;
 
     // Non-blocking ingestion (queued).
@@ -607,6 +1008,8 @@ export class KnowledgeBaseService {
     text: string;
     imageDataUri?: string;
     topK?: number;
+    docTypes?: Array<'chunk' | 'step'>;
+    fallbackToStep?: boolean;
   }) {
     await this.init();
     if (!this.initialized) throw new Error(this.lastError || 'KB not initialized');
@@ -614,11 +1017,27 @@ export class KnowledgeBaseService {
     if (!text && !params.imageDataUri) {
       return { results: [] as any[] };
     }
-    return await knowledgeBaseBridge.search({
-      text,
-      image_data_uri: params.imageDataUri,
-      top_k: params.topK,
-    } as any);
+
+    const execSearch = async (docTypes?: Array<'chunk' | 'step'>) =>
+      await knowledgeBaseBridge.search({
+        text,
+        image_data_uri: params.imageDataUri,
+        top_k: params.topK,
+        doc_types: docTypes,
+      } as any);
+
+    const requestedDocTypes = params.docTypes?.filter(Boolean);
+    const primaryResponse = await execSearch(requestedDocTypes);
+    if (
+      !requestedDocTypes?.length ||
+      (primaryResponse?.results || []).length > 0 ||
+      !params.fallbackToStep ||
+      requestedDocTypes.includes('step')
+    ) {
+      return primaryResponse;
+    }
+
+    return await execSearch(['step']);
   }
 
   public async rebuildIndex() {
@@ -629,6 +1048,11 @@ export class KnowledgeBaseService {
 
     const recordsStatus = recordsService.getStatus();
     if (!recordsStatus.enabled) {
+      const runDirs = await this.collectRunDirs(path.join(this.dirs.rawDir, 'sessions'));
+      for (const runDir of runDirs) {
+        // eslint-disable-next-line no-await-in-loop
+        await this.materializeLocalRunChunks(runDir);
+      }
       return await knowledgeBaseBridge.rebuild();
     }
 

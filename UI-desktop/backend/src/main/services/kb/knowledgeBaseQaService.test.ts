@@ -56,12 +56,16 @@ describe('knowledgeBaseQaService', () => {
     const selected = selectKnowledgeBaseQaEvidence([
       {
         doc_id: 'doc-1',
+        doc_type: 'chunk',
         session_id: 'session-1',
         run_id: 'run-1',
         step_seq: 1,
+        step_seq_start: 1,
+        step_seq_end: 2,
         run_started_at_ms: 1,
         instruction_text: 'task-1',
         assistant_summary: 'summary-1',
+        context_text: 'context-1',
         before_image_rel_path: null,
         before_image_mime: null,
         som_rel_path: null,
@@ -72,12 +76,16 @@ describe('knowledgeBaseQaService', () => {
       },
       {
         doc_id: 'doc-2',
+        doc_type: 'chunk',
         session_id: 'session-1',
         run_id: 'run-1',
         step_seq: 2,
+        step_seq_start: 2,
+        step_seq_end: 4,
         run_started_at_ms: 2,
         instruction_text: 'task-2',
         assistant_summary: 'summary-2',
+        context_text: 'context-2',
         before_image_rel_path: null,
         before_image_mime: null,
         som_rel_path: null,
@@ -88,12 +96,16 @@ describe('knowledgeBaseQaService', () => {
       },
       {
         doc_id: 'doc-3',
+        doc_type: 'step',
         session_id: 'session-1',
         run_id: 'run-1',
         step_seq: 3,
+        step_seq_start: 3,
+        step_seq_end: 3,
         run_started_at_ms: 3,
         instruction_text: 'task-3',
         assistant_summary: 'summary-3',
+        context_text: 'context-3',
         before_image_rel_path: null,
         before_image_mime: null,
         som_rel_path: null,
@@ -104,12 +116,16 @@ describe('knowledgeBaseQaService', () => {
       },
       {
         doc_id: 'doc-4',
+        doc_type: 'chunk',
         session_id: 'session-2',
         run_id: 'run-2',
         step_seq: 1,
+        step_seq_start: 1,
+        step_seq_end: 3,
         run_started_at_ms: 4,
         instruction_text: 'task-4',
         assistant_summary: 'summary-4',
+        context_text: 'context-4',
         before_image_rel_path: null,
         before_image_mime: null,
         som_rel_path: null,
@@ -122,7 +138,7 @@ describe('knowledgeBaseQaService', () => {
 
     expect(selected.map((item) => item.doc_id)).toEqual([
       'doc-1',
-      'doc-2',
+      'doc-3',
       'doc-4',
     ]);
   });
@@ -136,12 +152,16 @@ describe('knowledgeBaseQaService', () => {
       language: 'zh',
       evidence: {
         doc_id: 'doc-1',
+        doc_type: 'chunk',
         session_id: 'session-1',
         run_id: 'run-1',
         step_seq: 1,
+        step_seq_start: 1,
+        step_seq_end: 2,
         run_started_at_ms: 1,
         instruction_text: '打开控制台并检查报错',
         assistant_summary: '在控制台看到 403 错误',
+        context_text: '用户希望定位 403 的具体来源',
         before_image_rel_path: null,
         before_image_mime: null,
         som_rel_path: null,
@@ -227,7 +247,8 @@ describe('knowledgeBaseQaService', () => {
 
     expect(excerpt).toContain('任务');
     expect(excerpt).toContain('前序用户上下文');
-    expect(excerpt).toContain('命中步骤');
+    expect(excerpt).toContain('步骤范围');
+    expect(excerpt).toContain('命中片段');
     expect(excerpt).toContain('动作链');
   });
 

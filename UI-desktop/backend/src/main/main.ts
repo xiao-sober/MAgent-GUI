@@ -35,8 +35,10 @@ import { realtimeAsrBridge } from './services/realtimeAsrBridge';
 import { recordsService } from './services/records/recordsService';
 import { knowledgeBaseService } from './services/kb/knowledgeBaseService';
 import { scheduledAgentTaskService } from './services/scheduledAgentTaskService';
+import { configureUserDataPath } from './userDataPath';
 
 const { isProd } = env;
+const userDataPath = configureUserDataPath();
 
 // 在应用初始化之前启用辅助功能支持
 app.commandLine.appendSwitch('force-renderer-accessibility');
@@ -47,6 +49,7 @@ if (squirrelStartup) {
 }
 
 logger.debug('[env]', env);
+logger.info('[app] userData path:', userDataPath);
 
 ElectronStore.initRenderer();
 

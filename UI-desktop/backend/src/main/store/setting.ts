@@ -17,6 +17,21 @@ import {
 import { validatePreset } from './validate';
 import { BrowserWindow } from 'electron';
 
+const SENSITIVE_SETTING_KEYS = new Set(['vlmApiKey']);
+
+const redactSettingForLog = (value: unknown): unknown => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return value;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      SENSITIVE_SETTING_KEYS.has(key) && item ? '<redacted>' : item,
+    ]),
+  );
+};
+
 export const DEFAULT_SETTING: LocalStore = {
   language: 'zh',
   vlmProvider: normalizeVLMProviderV2(env.vlmProvider),
@@ -25,7 +40,7 @@ export const DEFAULT_SETTING: LocalStore = {
   vlmModelName: env.vlmModelName || '',
   useResponsesApi: false,
   maxLoopCount: 100,
-  loopIntervalInMs: 1000,
+  loopIntervalInMs: 500,
   searchEngineForBrowser: SearchEngineForSettings.GOOGLE,
   operator: Operator.LocalComputer,
   reportStorageBaseUrl: '',
@@ -56,7 +71,7 @@ export class SettingStore {
 
       SettingStore.instance.onDidAnyChange((newValue, oldValue) => {
         logger.log(
-          `SettingStore: ${JSON.stringify(oldValue)} changed to ${JSON.stringify(newValue)}`,
+          `SettingStore: ${JSON.stringify(redactSettingForLog(oldValue))} changed to ${JSON.stringify(redactSettingForLog(newValue))}`,
         );
         // Notify that value updated
         BrowserWindow.getAllWindows().forEach((win) => {
