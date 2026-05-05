@@ -25,6 +25,25 @@ import { BrowserFinder } from '@agent-infra/browser';
 import { resolveKeyInputs } from './key-map';
 import { shortcuts } from './shortcuts';
 
+const INITIAL_PAGE_NAVIGATION_TIMEOUT_MS = 10_000;
+
+const getProxyFromEnv = () => {
+  const env = process.env;
+  const proxy =
+    env.HTTPS_PROXY ||
+    env.https_proxy ||
+    env.HTTP_PROXY ||
+    env.http_proxy ||
+    env.ALL_PROXY ||
+    env.all_proxy;
+  const proxyBypassList = env.NO_PROXY || env.no_proxy;
+
+  return {
+    proxy,
+    proxyBypassList,
+  };
+};
+
 /**
  * BrowserOperator class that extends the base Operator
  * Provides functionality to control a browser instance for UI automation
@@ -310,7 +329,6 @@ export class BrowserOperator extends Operator {
 
     return {
       // Hand it over to the upper layer to avoid redundancy
-      // @ts-expect-error fix type later
       startX,
       startY,
       action_inputs,
@@ -736,9 +754,12 @@ export class DefaultBrowserOperator extends BrowserOperator {
 
     if (!this.browser) {
       this.browser = new LocalBrowser({ logger: this.logger });
+      const { proxy, proxyBypassList } = getProxyFromEnv();
       await this.browser.launch({
         executablePath: this.browserPath,
         browserType: this.browserType,
+        proxy,
+        proxyBypassList,
       });
     }
 
@@ -760,10 +781,47 @@ export class DefaultBrowserOperator extends BrowserOperator {
         [SearchEngine.BING]: 'https://www.bing.com/',
         [SearchEngine.BAIDU]: 'https://www.baidu.com/',
       };
-      const targetUrl = searchEngineUrls[searchEngine];
-      await openingPage?.goto(targetUrl, {
-        waitUntil: 'networkidle2',
-      });
+      const targetUrl =
+        searchEngineUrls[searchEngine] || searchEngineUrls[SearchEngine.BAIDU];
+
+      try {
+        const startTime = Date.now();
+        openingPage?.setDefaultNavigationTimeout(
+          INITIAL_PAGE_NAVIGATION_TIMEOUT_MS,
+        );
+        await openingPage?.goto(targetUrl, {
+          waitUntil: 'domcontentloaded',
+          timeout: INITIAL_PAGE_NAVIGATION_TIMEOUT_MS,
+        });
+        this.logger.info('Initial page navigation completed:', {
+          targetUrl,
+          costMs: Date.now() - startTime,
+        });
+      } catch (error) {
+        this.logger.warn(
+          'Initial page navigation failed; continuing with the browser page.',
+          {
+            targetUrl,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+
+        try {
+          await openingPage?.setContent(
+            `<html><body style="font-family:sans-serif;padding:24px">
+              <h2>Browser is ready</h2>
+              <p>Initial homepage failed to finish loading. You can continue by navigating to the target site.</p>
+            </body></html>`,
+          );
+        } catch (fallbackError) {
+          this.logger.warn('Failed to render fallback browser page:', {
+            error:
+              fallbackError instanceof Error
+                ? fallbackError.message
+                : String(fallbackError),
+          });
+        }
+      }
     }
 
     this.instance.setHighlightClickableElements(highlight);

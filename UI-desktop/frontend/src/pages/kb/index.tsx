@@ -43,7 +43,10 @@ type KbReplayRun = Awaited<ReturnType<typeof api.recordsGetKnowledgeBaseRun>>;
 type KbTabValue = 'search' | 'ask';
 type KbResultLike = (KbSearchItem | KbQaCitation) &
   KnowledgeBaseReplaySelection & {
+    doc_type?: string | null;
     run_id?: string;
+    step_seq_start?: number | null;
+    step_seq_end?: number | null;
     before_image_rel_path?: string | null;
     som_rel_path?: string | null;
   };
@@ -59,6 +62,24 @@ function formatMs(ms: number | null | undefined) {
 
 function getPreviewRelPath(result: Partial<KbResultLike> | null | undefined) {
   return result?.som_rel_path || result?.before_image_rel_path || '';
+}
+
+function getDocTypeLabel(docType: string | null | undefined) {
+  return docType === 'chunk' ? '语义块' : '步骤';
+}
+
+function formatStepRange(result: Partial<KbResultLike> | null | undefined) {
+  const stepSeq = Number(result?.step_seq ?? 0) || null;
+  const stepSeqStart = Number(result?.step_seq_start ?? 0) || stepSeq;
+  const stepSeqEnd = Number(result?.step_seq_end ?? 0) || stepSeqStart;
+
+  if (stepSeqStart && stepSeqEnd && stepSeqEnd > stepSeqStart) {
+    return `步骤 ${stepSeqStart}-${stepSeqEnd}`;
+  }
+  if (stepSeq) {
+    return `步骤 ${stepSeq}`;
+  }
+  return '';
 }
 
 function readFileAsDataUri(file: File) {
@@ -311,6 +332,8 @@ export default function KnowledgeBasePage() {
         text: searchText,
         imageBase64: searchImageDataUri || undefined,
         topK: searchTopK,
+        docTypes: ['chunk'],
+        fallbackToStep: true,
       });
       const nextResults = ((response as { results?: KbSearchItem[] })?.results ||
         []) as KbSearchItem[];
@@ -620,8 +643,15 @@ export default function KnowledgeBasePage() {
                                       </div>
                                     </div>
                                     <div className="break-all text-xs text-muted-foreground">
-                                      {formatMs(result.run_started_at_ms)} 路 步骤{' '}
-                                      {result.step_seq ?? '-'}
+                                      <span>{formatMs(result.run_started_at_ms)}</span>
+                                      <span className="mx-2">·</span>
+                                      <span>{getDocTypeLabel(result.doc_type)}</span>
+                                      {formatStepRange(result as KbResultLike) ? (
+                                        <>
+                                          <span className="mx-2">·</span>
+                                          <span>{formatStepRange(result as KbResultLike)}</span>
+                                        </>
+                                      ) : null}
                                     </div>
                                     {!!result.assistant_summary && (
                                       <div
@@ -664,7 +694,7 @@ export default function KnowledgeBasePage() {
                 <ScrollArea className="h-full">
                   <div className="flex flex-col gap-4 p-6">
                     <div className="rounded-lg border border-border/60 bg-muted/20 p-3 text-xs leading-5 text-muted-foreground">
-                      基于知识库中已索引的历史步骤回答问题。系统会先检索证据，再生成结构化回答，并可在右侧回放引用证据。
+                      基于知识库中已索引的历史语义片段与步骤回答问题。系统会先按语义块检索证据，再生成结构化回答，并可在右侧回放引用证据。
                     </div>
 
                     <div className="space-y-2">

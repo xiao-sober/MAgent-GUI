@@ -45,6 +45,8 @@ export const kbRoute = t.router({
       imageBase64?: string;
       imageMime?: string;
       topK?: number;
+      docTypes?: Array<'chunk' | 'step'>;
+      fallbackToStep?: boolean;
     }>()
     .handle(async ({ input }) => {
       const imageBase64 = input.imageBase64?.trim();
@@ -59,6 +61,8 @@ export const kbRoute = t.router({
         text: input.text,
         imageDataUri,
         topK: input.topK,
+        docTypes: input.docTypes,
+        fallbackToStep: input.fallbackToStep,
       });
     }),
 

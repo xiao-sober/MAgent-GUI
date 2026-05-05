@@ -271,7 +271,9 @@ const ChatInput = ({
                 className="h-8 w-8 bg-pink-100 hover:bg-pink-200 text-pink-500 border-pink-200"
                 onClick={startRun}
                 disabled={
-                  !getInstantInstructions() || asrListening || asrStarting
+                  !getInstantInstructions() ||
+                  asrListening ||
+                  asrStarting
                 }
               >
                 <Play className="h-4 w-4" />

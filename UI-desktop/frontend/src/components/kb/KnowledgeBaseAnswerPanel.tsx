@@ -15,6 +15,12 @@ import { cn } from '@renderer/utils';
 
 type KbAskResp = Awaited<ReturnType<typeof api.kbAsk>>;
 type KbQaCitation = KbAskResp extends { citations: (infer T)[] } ? T : never;
+type KbQaCitationWithMeta = KbQaCitation & {
+  doc_type?: string | null;
+  step_seq_start?: number | null;
+  step_seq_end?: number | null;
+  context_text?: string | null;
+};
 
 function formatMs(ms: number | null | undefined) {
   if (!ms) return '-';
@@ -23,6 +29,24 @@ function formatMs(ms: number | null | undefined) {
 
 function getPreviewRelPath(citation: KbQaCitation) {
   return citation.som_rel_path || citation.before_image_rel_path || '';
+}
+
+function getDocTypeLabel(docType: string | null | undefined) {
+  return docType === 'chunk' ? '语义块' : '步骤';
+}
+
+function formatStepRange(citation: KbQaCitationWithMeta) {
+  const stepSeq = Number(citation.step_seq ?? 0) || null;
+  const stepSeqStart = Number(citation.step_seq_start ?? 0) || stepSeq;
+  const stepSeqEnd = Number(citation.step_seq_end ?? 0) || stepSeqStart;
+
+  if (stepSeqStart && stepSeqEnd && stepSeqEnd > stepSeqStart) {
+    return `步骤 ${stepSeqStart}-${stepSeqEnd}`;
+  }
+  if (stepSeq) {
+    return `步骤 ${stepSeq}`;
+  }
+  return '';
 }
 
 type Props = {
@@ -104,6 +128,7 @@ export function KnowledgeBaseAnswerPanel({
                 ) : (
                   <div className="space-y-3">
                     {answer.citations.map((citation) => {
+                      const citationMeta = citation as KbQaCitationWithMeta;
                       const previewRelPath = getPreviewRelPath(citation);
                       const preview = previewRelPath
                         ? imageCache[previewRelPath]
@@ -150,9 +175,12 @@ export function KnowledgeBaseAnswerPanel({
                                 </div>
 
                                 <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                                  <Badge variant="outline">
+                                    {getDocTypeLabel(citationMeta.doc_type)}
+                                  </Badge>
                                   <span>时间 {formatMs(citation.run_started_at_ms)}</span>
-                                  {citation.step_seq != null ? (
-                                    <span>步骤 {citation.step_seq}</span>
+                                  {formatStepRange(citationMeta) ? (
+                                    <span>{formatStepRange(citationMeta)}</span>
                                   ) : null}
                                   {citation.run_status ? (
                                     <Badge variant="secondary">{citation.run_status}</Badge>
@@ -168,6 +196,12 @@ export function KnowledgeBaseAnswerPanel({
                                 {citation.supporting_excerpt ? (
                                   <div className="rounded-lg border border-border/60 bg-background/70 p-3 text-xs leading-5 text-muted-foreground">
                                     {citation.supporting_excerpt}
+                                  </div>
+                                ) : null}
+
+                                {citationMeta.context_text ? (
+                                  <div className="text-xs leading-5 text-muted-foreground">
+                                    前序上下文：{citationMeta.context_text}
                                   </div>
                                 ) : null}
 

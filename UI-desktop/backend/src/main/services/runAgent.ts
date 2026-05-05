@@ -5,7 +5,7 @@
 import assert from 'assert';
 
 import { logger } from '@main/logger';
-import { StatusEnum } from '@ui-tars/shared/types';
+import { Message, StatusEnum } from '@ui-tars/shared/types';
 import { type ConversationWithSoM } from '@main/shared/types';
 import { GUIAgent, type GUIAgentConfig } from '@ui-tars/sdk';
 import { markClickPosition } from '@main/utils/image';
@@ -28,6 +28,55 @@ import { UITarsModelConfig } from '@ui-tars/sdk/core';
 import { recordsService } from '@main/services/records/recordsService';
 import { knowledgeBaseService } from '@main/services/kb/knowledgeBaseService';
 import { createAgentInstructionPlan } from './instructionPlanner';
+
+const KB_GUIDE_TIMEOUT_MS = 3_000;
+const MAX_EFFECTIVE_LOOP_INTERVAL_MS = 500;
+
+const redactSettingsForLog = <T extends { vlmApiKey?: unknown }>(settings: T) => ({
+  ...settings,
+  vlmApiKey: settings.vlmApiKey ? '<redacted>' : settings.vlmApiKey,
+});
+
+const truncateKbText = (value: string, maxLength = 180) => {
+  const normalized = String(value || '').replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
+};
+
+const buildKbGuideQuery = (params: {
+  language: 'zh' | 'en';
+  taskInstruction: string;
+  sessionHistoryMessages: Message[];
+}) => {
+  const taskInstruction = String(params.taskInstruction || '').trim();
+  const recentMessages = (params.sessionHistoryMessages || [])
+    .slice(-4)
+    .map((message, index) => {
+      const role =
+        message.from === 'human'
+          ? params.language === 'zh'
+            ? '用户'
+            : 'User'
+          : params.language === 'zh'
+            ? '助手'
+            : 'Assistant';
+      return `${index + 1}. ${role}: ${truncateKbText(message.value || '', 220)}`;
+    })
+    .filter(Boolean);
+
+  if (!recentMessages.length) {
+    return taskInstruction;
+  }
+
+  return [
+    taskInstruction,
+    '',
+    params.language === 'zh' ? '最近会话上下文：' : 'Recent session context:',
+    ...recentMessages,
+  ].join('\n');
+};
 
 const buildKbGuideBlock = (params: {
   language: 'zh' | 'en';
@@ -72,6 +121,15 @@ const buildKbGuideBlock = (params: {
       typeof r?.step_seq === 'number' && Number.isFinite(r.step_seq)
         ? r.step_seq
         : null;
+    const stepSeqStart =
+      typeof r?.step_seq_start === 'number' && Number.isFinite(r.step_seq_start)
+        ? r.step_seq_start
+        : stepSeq;
+    const stepSeqEnd =
+      typeof r?.step_seq_end === 'number' && Number.isFinite(r.step_seq_end)
+        ? r.step_seq_end
+        : stepSeq;
+    const isChunk = r?.doc_type === 'chunk';
 
     const actionTypes = Array.isArray(r?.action_types)
       ? (r.action_types as unknown[])
@@ -89,7 +147,17 @@ const buildKbGuideBlock = (params: {
       title ? (isZh ? `任务: ${title}` : `Task: ${title}`) : '',
       startedAt ? (isZh ? `时间: ${startedAt}` : `Time: ${startedAt}`) : '',
       score ? (isZh ? `相似度: ${score}` : `Score: ${score}`) : '',
-      stepSeq != null ? (isZh ? `步骤: ${stepSeq}` : `Step: ${stepSeq}`) : '',
+      isChunk
+        ? stepSeqStart != null && stepSeqEnd != null
+          ? isZh
+            ? `片段: ${stepSeqStart}-${stepSeqEnd}`
+            : `Segment: ${stepSeqStart}-${stepSeqEnd}`
+          : isZh
+            ? '片段: 语义块'
+            : 'Segment: semantic chunk'
+        : stepSeq != null
+          ? (isZh ? `步骤: ${stepSeq}` : `Step: ${stepSeq}`)
+          : '',
     ].filter(Boolean);
     lines.push('- ' + headParts.join(' | '));
     if (actionTypes) lines.push(`  ${isZh ? '动作' : 'Actions'}: ${actionTypes}`);
@@ -117,12 +185,22 @@ export const runAgent = async (
     language,
   });
   const executionInstruction = instructionPlan.executionInstruction;
+  const kbGuideQuery = buildKbGuideQuery({
+    language,
+    taskInstruction: instructionPlan.taskInstruction,
+    sessionHistoryMessages: getState().sessionHistoryMessages || [],
+  });
 
   logger.info('settings.operator', settings.operator);
 
   // Kick off KB retrieval early (non-blocking). We'll await it before starting the model run.
   const kbGuidePromise = knowledgeBaseService
-    .search({ text: instructionPlan.taskInstruction, topK: 5 })
+    .search({
+      text: kbGuideQuery,
+      topK: 5,
+      docTypes: ['chunk'],
+      fallbackToStep: true,
+    })
     .catch((error) => {
       logger.info('[KB][guide] search failed; continuing without guide', {
         error: error instanceof Error ? error.message : String(error),
@@ -261,7 +339,7 @@ export const runAgent = async (
     const kbResp = await Promise.race([
       kbGuidePromise,
       new Promise<{ results: any[] }>((resolve) =>
-        setTimeout(() => resolve({ results: [] }), 20_000),
+        setTimeout(() => resolve({ results: [] }), KB_GUIDE_TIMEOUT_MS),
       ),
     ]);
 
@@ -284,6 +362,7 @@ export const runAgent = async (
     });
   }
 
+  const configuredLoopIntervalInMs = settings.loopIntervalInMs ?? 0;
   const guiAgent = new GUIAgent({
     model: modelConfig,
     systemPrompt: systemPrompt,
@@ -293,7 +372,7 @@ export const runAgent = async (
     onData: handleData,
     onError: (params) => {
       const { error } = params;
-      logger.error('[onGUIAgentError]', settings, error);
+      logger.error('[onGUIAgentError]', redactSettingsForLog(settings), error);
       setState({
         ...getState(),
         status: StatusEnum.ERROR,
@@ -306,17 +385,29 @@ export const runAgent = async (
     },
     retry: {
       model: {
-        maxRetries: 5,
+        maxRetries: 1,
+        minTimeout: 5_000,
+        onRetry: (error, attempt) => {
+          logger.warn('[GUIAgent][retry] model invoke retry', {
+            attempt,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        },
       },
       screenshot: {
-        maxRetries: 5,
+        maxRetries: 2,
+        minTimeout: 1_000,
       },
       execute: {
-        maxRetries: 1,
+        maxRetries: 0,
+        minTimeout: 1_000,
       },
     },
     maxLoopCount: settings.maxLoopCount,
-    loopIntervalInMs: settings.loopIntervalInMs,
+    loopIntervalInMs:
+      configuredLoopIntervalInMs > 0
+        ? Math.min(configuredLoopIntervalInMs, MAX_EFFECTIVE_LOOP_INTERVAL_MS)
+        : configuredLoopIntervalInMs,
     uiTarsVersion: modelVersion,
   });
 

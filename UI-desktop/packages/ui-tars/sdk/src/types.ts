@@ -29,7 +29,9 @@ export interface ExecuteParams {
   factors: Factors;
 }
 
-export type ExecuteOutput = { status: StatusEnum } & (object | void);
+export type ExecuteOutput =
+  | ({ status?: StatusEnum } & Record<string, unknown>)
+  | void;
 
 export interface ScreenshotOutput extends ScreenshotResult {}
 
@@ -80,6 +82,7 @@ export type Logger = Pick<Console, 'log' | 'error' | 'warn' | 'info'>;
 
 export interface RetryConfig {
   maxRetries: number;
+  minTimeout?: number;
   onRetry?: (error: Error, attempt: number) => void;
 }
 

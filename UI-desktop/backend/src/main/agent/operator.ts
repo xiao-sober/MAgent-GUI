@@ -34,6 +34,7 @@ export class NutJSElectronOperator extends NutJSOperator {
   };
 
   public async screenshot(): Promise<ScreenshotOutput> {
+    const startTime = Date.now();
     const {
       physicalSize,
       logicalSize,
@@ -72,13 +73,25 @@ export class NutJSElectronOperator extends NutJSOperator {
 
     const screenshot = primarySource.thumbnail;
 
-    const resized = screenshot.resize({
-      width: physicalSize.width,
-      height: physicalSize.height,
+    const needsResize =
+      screenshot.getSize().width !== physicalSize.width ||
+      screenshot.getSize().height !== physicalSize.height;
+    const outputImage = needsResize
+      ? screenshot.resize({
+          width: physicalSize.width,
+          height: physicalSize.height,
+        })
+      : screenshot;
+
+    const jpeg = outputImage.toJPEG(65);
+
+    logger.info('[screenshot] capture complete', {
+      costMs: Date.now() - startTime,
+      needsResize,
     });
 
     return {
-      base64: resized.toJPEG(75).toString('base64'),
+      base64: jpeg.toString('base64'),
       scaleFactor,
     };
   }

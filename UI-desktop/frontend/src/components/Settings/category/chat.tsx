@@ -40,7 +40,7 @@ export function ChatSettings() {
     defaultValues: {
       language: undefined,
       maxLoopCount: 0,
-      loopIntervalInMs: 1000,
+      loopIntervalInMs: 500,
     },
   });
 
@@ -64,7 +64,7 @@ export function ChatSettings() {
     if (!Object.keys(settings).length) {
       return;
     }
-    if (newLanguage === undefined && newCount === 0 && newInterval === 1000) {
+    if (newLanguage === undefined && newCount === 0 && newInterval === 500) {
       return;
     }
 
