@@ -26,7 +26,7 @@
 
 ## 演示视频
 
-- 本地电脑控制演示：[control-local-computer.mp4](./assets/videos/control-local-computer.mp4)
+- 本地电脑控制演示：[control-local-computer.mp4](./UI-desktop/assets/videos/control-local-computer.mp4)
 
 ## 核心功能
 
