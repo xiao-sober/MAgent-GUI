@@ -19,10 +19,14 @@
 - 本地浏览器控制
 - 运行过程可视化
 - 操作历史记录与回放
-- 本地知识库沉淀与检索
+- 本地知识库语义分块沉淀与检索
 - 知识库问答与证据回放
 - 延时任务与定时调度
 - 可选语音输入能力
+
+## 演示视频
+
+- 本地电脑控制演示：[control-local-computer.mp4](./assets/videos/control-local-computer.mp4)
 
 ## 核心功能
 
@@ -49,15 +53,16 @@
 
 - 保存任务会话、运行记录与消息内容
 - 支持回放和查看历史执行过程
-- 可选使用本地 MySQL 存储 records 数据与 artifact 文件
+- 可选使用本地 MySQL 作为 `records` 真源，统一保存运行记录与 artifact 文件
 
 ### 5. 本地知识库（Knowledge Base）
 
-- 将历史执行过程沉淀为可检索的经验数据
-- 支持通过多模态向量检索相似历史步骤
-- 支持在知识库页面中基于检索证据生成结构化问答结果
-- 支持引用命中 step，并联动回放对应 run 的消息、截图与动作链
-- 可将历史经验重新注入到后续执行流程中，形成“边做边学”的闭环
+- 以 `records` 为事实来源，将历史运行过程投影为语义块（chunk）与步骤级证据
+- 检索采用 `chunk-first`、`step-fallback` 策略，优先召回阶段性经验，再回落到细粒度步骤
+- 支持通过多模态向量检索相似历史经验，并展示文档类型、步骤范围和预览信息
+- 支持在知识库页面中基于检索证据生成结构化问答结果，并联动回放对应 run 的消息、截图与动作链
+- 首页主输入框仍保持 Agent 任务执行入口，知识库问答保留在独立 KB 页面中
+- 任务执行前会自动检索与当前指令语义接近的历史经验，并将其作为提示注入后续执行流程
 
 ### 6. 延时任务与定时调度
 
@@ -77,7 +82,7 @@
 - 前端界面：`React`
 - 开发语言：`TypeScript`
 - 包管理：`pnpm`
-- 本地知识库与桥接：`Python + uv`
+- 本地知识库与桥接：`Python + uv + HNSW 向量检索`
 - 可选记录存储：`MySQL`
 - 多模态能力接入：OpenAI 兼容 VLM 接口 / DashScope 相关能力
 
@@ -85,7 +90,7 @@
 
 ```text
 MAgent-GUI/
-├─ REABME.md                 # 项目总说明
+├─ README.md                 # 项目总说明
 └─ UI-desktop/
    ├─ backend/               # Electron Main / Preload / IPC / 本地服务
    ├─ frontend/              # React Renderer 界面
@@ -131,7 +136,7 @@ VLM_MODEL_NAME=your_model_name
 可选能力配置：
 
 - 语音转写：配置 `DASHSCOPE_API_KEY`
-- 本地知识库：配置 `KB_ROOT`、`KB_EMBED_MODEL`、`KB_EMBED_DIM`
+- 本地知识库：配置 `KB_ROOT`、`KB_AUTO_LEARN`、`KB_EMBED_MODEL`、`KB_EMBED_DIM`
 - MySQL 记录存储：配置 `MAGENT_MYSQL_HOST`、`MAGENT_MYSQL_USER`、`MAGENT_MYSQL_PASSWORD`、`MAGENT_MYSQL_DATABASE`、`MAGENT_ARTIFACT_ROOT`
 
 ### 4. 启动项目
@@ -167,6 +172,8 @@ KB_EMBED_MODEL=qwen3-vl-embedding
 KB_EMBED_DIM=1024
 ```
 
+启用后，系统会在任务执行结束后将历史 run 进一步整理为语义块与步骤文档，并写入本地知识库索引。知识库检索与问答统一在应用第二页的 KB 页面中进行。
+
 ### 6. 可选：启用 MySQL records
 
 如果需要保存更完整的任务历史、截图与回放信息，可在 `.env` 中配置：
@@ -179,6 +186,8 @@ MAGENT_MYSQL_PASSWORD=your_password
 MAGENT_MYSQL_DATABASE=magent
 MAGENT_ARTIFACT_ROOT=E:\\MySQL\\magent_artifacts
 ```
+
+推荐在启用知识库时同时启用 `records`。这样知识库可以直接复用 run 标识、消息、截图与 artifact 引用，问答引用和回放也会更完整；即使未启用 `records`，知识库仍可在自身目录中维护基础索引数据。
 
 ### 7. 打包构建
 
@@ -206,7 +215,7 @@ pnpm format
 2. 选择本地电脑模式或本地浏览器模式。
 3. 输入自然语言任务，例如打开网页、查找信息、执行界面操作，或输入延时任务如“`一分钟后打开浏览器`”。
 4. 在运行过程中观察消息流、截图和动作结果；如果创建了延时任务，可在对应会话的任务面板中查看状态。
-5. 如启用了 KB 和 records，可在知识库页面中进行检索、回放，以及基于证据的知识库问答。
+5. 如启用了 KB 和 `records`，可在知识库页面中进行语义检索、证据回放，以及基于引用证据的知识库问答；主输入框仍用于正常发起 Agent 任务。
 6. 对于“搜索并总结成报告”类任务，系统会尽量输出结构化 Markdown 结果，便于后续整理与复核。
 
 ## 相关文档
